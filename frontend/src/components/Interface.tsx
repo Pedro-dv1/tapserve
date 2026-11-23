@@ -26,6 +26,10 @@ const paths = {
   edit: <path d="m15 4 5 5M4 20l1-5L16 4a2 2 0 0 1 3 0l1 1a2 2 0 0 1 0 3L9 19l-5 1Z" />,
   trash: <path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7" />,
   message: <path d="M4 3h16a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H8l-5 3V4a1 1 0 0 1 1-1Z" />,
+  mail: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m4 7 8 6 8-6" /></>,
+  phone: <path d="M6.8 3 4 4a2 2 0 0 0-1.2 2.2 17 17 0 0 0 15 15A2 2 0 0 0 20 20l1-2.8-4-2.2-2 2a13 13 0 0 1-8-8l2-2-2.2-4Z" />,
+  creditCard: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 10h18m-14 5h4" /></>,
+  scan: <path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6M8 8h3v3H8zm5 0h3v3h-3zm-5 5h3v3H8zm6 0v3h3" />,
   book: <path d="M12 5v16M3 3l9 2 9-2v16l-9 2-9-2V3Z" />,
   receipt: <path d="M6 3h12l2 2v16H4V5l2-2Zm2 4h8M8 11h8M8 15h5" />,
   clock: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>,
@@ -79,11 +83,11 @@ export function ParticipantChip({ name }: { name: string }) {
   return <span className="participant-tag"><Icon name="user" size={14} />{name}</span>;
 }
 export function PopularityBadge() { return <span className="popularity-badge"><Icon name="star" size={12} />Mais pedido</span>; }
-export function QuantitySelector({ quantity, disabled, change, name }: { quantity: number; disabled: boolean; change: (value: number) => void; name: string }) {
-  return <div className="quantity-selector" aria-label={`Quantidade de ${name}`}>
-    <button type="button" className="icon-button" aria-label={`Diminuir ${name}`} disabled={disabled || quantity <= 1} onClick={() => change(quantity - 1)}><Icon name="minus" size={17} /></button>
+export function QuantitySelector({ quantity, disabled, change, name, min = 1, max = 99 }: { quantity: number; disabled: boolean; change: (value: number) => void; name: string; min?: number; max?: number }) {
+  return <div className="quantity-selector" role="group" aria-label={`Quantidade de ${name}`}>
+    <button type="button" className="icon-button" aria-label={`Diminuir ${name}`} disabled={disabled || quantity <= min} onClick={() => change(quantity - 1)}><Icon name="minus" size={17} /></button>
     <output aria-live="polite" style={{ animationName: quantity % 2 ? 'motion-count-odd' : 'motion-count-even' }}>{quantity}</output>
-    <button type="button" className="icon-button quantity-plus" aria-label={`Aumentar ${name}`} disabled={disabled || quantity >= 99} onClick={() => change(quantity + 1)}><Icon name="plus" size={18} /></button>
+    <button type="button" className="icon-button quantity-plus" aria-label={`Aumentar ${name}`} disabled={disabled || quantity >= max} onClick={() => change(quantity + 1)}><Icon name="plus" size={18} /></button>
   </div>;
 }
 export function EmptyState({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {

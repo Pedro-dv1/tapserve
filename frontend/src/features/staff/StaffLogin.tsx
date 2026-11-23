@@ -6,8 +6,14 @@ import { Button, ErrorState, Icon, SecretInput } from '../../components/Interfac
 import '../../design-system/customer.css';
 import '../../design-system/login.css';
 import { staffHome } from './navigation';
+import { subscriptionStatusPath } from '../../app/routes';
 import MfaChallenge, { decodeChallenge } from './MfaChallenge';
 import type { Challenge } from './MfaChallenge';
+
+function openStaffHome(value: unknown) {
+  const context = decodeContext(value);
+  window.location.replace(context.financial_access ? staffHome(context) : subscriptionStatusPath);
+}
 
 export default function StaffLogin() {
   const [strong, setStrong] = useState(false);
@@ -29,12 +35,12 @@ export default function StaffLogin() {
       setPin(''); setPassword('');
       const pending = decodeChallenge(value);
       if (pending) setChallenge(pending);
-      else window.location.replace(staffHome(decodeContext(value)));
+      else openStaffHome(value);
     } catch (cause: unknown) { setPin(''); setPassword(''); setError(cause instanceof Error ? cause.message : 'Não foi possível entrar. Tente novamente.'); }
     finally { submitting.current = false; setBusy(false); }
   }
   return <main className="staff-login"><img className="login-logo" src="/brand/TapServe_logo_wordmark.svg" alt="TapServe" />
-    {challenge ? <MfaChallenge challenge={challenge} realm="staff" authenticated={value => window.location.replace(staffHome(decodeContext(value)))} cancel={() => { setChallenge(null); setError(''); }} /> : <>
+    {challenge ? <MfaChallenge challenge={challenge} realm="staff" authenticated={openStaffHome} cancel={() => { setChallenge(null); setError(''); }} /> : <>
     <h1>Login da equipe</h1><p className="login-subtitle">{strong ? 'Use sua senha para acessar a gestão da unidade' : 'Digite seu PIN para acessar sua área de trabalho'}</p>
     <form onSubmit={event => { void submit(event); }} aria-busy={busy}>
       <details className="unit-details" open><summary><Icon name="table" size={25} /><span><strong>{unit || 'Identifique a unidade'}</strong><span>{company || 'Empresa e unidade do seu acesso'}</span></span><Icon name="chevron" size={18} /></summary><div className="unit-fields">
@@ -51,6 +57,8 @@ export default function StaffLogin() {
       {error && <ErrorState message={error} />}
       <Button className="login-submit" type="submit" disabled={busy || (!strong && pin.length < 6)}>{busy ? 'Entrando…' : 'Entrar'}<Icon name="arrow" /></Button>
     </form>
+    <p><a href="/login">Responsável: entrar com e-mail</a></p>
+    <p className="login-legal"><a href="/privacidade" target="_blank" rel="noopener noreferrer">Política de Privacidade</a> · <a href="/termos" target="_blank" rel="noopener noreferrer">Termos de Uso</a> (abrem em nova aba)</p>
     <p className="login-security"><Icon name="lock" size={16} />Tentativas excessivas podem bloquear temporariamente o acesso.</p>
     <button className="login-switch" disabled={busy} aria-pressed={strong} onClick={() => { setStrong(value => !value); setPin(''); setPassword(''); setIdentity(''); setError(''); }}>{strong ? 'Entrar com PIN individual' : 'Responsável: entrar com senha'}</button>
     </>}

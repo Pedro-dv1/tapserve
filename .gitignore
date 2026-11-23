@@ -13,10 +13,9 @@ venv/
 
 # Local documentation, audit reports and deployment/workflow artifacts.
 /doc/
-/docs/*
-!/docs/ambientes-locais.md
-!/docs/seeds-dev-qa.md
-!/docs/site/
+/docs/
+/SAAS_BILLING.md
+/SAAS_REDESIGN.md
 /deploy/
 /.github/
 
@@ -80,6 +79,7 @@ blob-report/
 /graphify-out/.graphify_root
 /graphify-out/.graphify_labels.pending.json
 /graphify-out/.graphify_labels.json.sig
+/graphify-out/.rebuild.lock
 /graphify-out/needs_update
 /graphify-out/graph-health.json
 /graphify-out/graph-health.txt

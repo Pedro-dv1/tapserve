@@ -12,6 +12,11 @@ test('only registered paths match; NFC and dynamic products retain their routes'
   assert.equal(customerRoute('/customer/table/').tab, 'table');
   assert.equal(customerRoute('/customer/nope').tab, 'not-found');
   assert.equal(appRoute('/'), 'health');
+  for (const path of ['/cadastro', '/login', '/onboarding/', '/verificar-email', '/recuperar-senha', '/redefinir-senha', '/contratar', '/assinatura/status']) assert.equal(appRoute(path), 'owner', path);
+  for (const path of ['/contratacao/pendente', '/contratacao/sucesso', '/admin/faturamento']) assert.equal(appRoute(path), 'subscription-redirect', path);
+  assert.equal(appRoute('/admin/assinatura'), 'staff');
+  for (const path of ['/privacidade', '/privacidade/', '/termos', '/termos/']) assert.equal(appRoute(path), 'legal', path);
+  for (const path of ['/termos/extra', '/privacidade/extra', '/privacidadeish']) assert.equal(appRoute(path), 'not-found', path);
 });
 
 test('branding context accepts only the scoped first-party image endpoint', () => {

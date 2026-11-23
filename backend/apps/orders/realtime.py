@@ -24,6 +24,7 @@ from rest_framework.exceptions import APIException
 
 from apps.access.models import DeviceAccess
 from apps.access.services import active_device
+from apps.billing.entitlements import company_has_financial_access
 from apps.identity.authentication import resolve_staff
 from apps.identity.services import rate_limit
 from apps.organizations.models import Unit
@@ -81,7 +82,11 @@ def audience(scope):
     request = HttpRequest()
     request.session = session
     identity = resolve_staff(session, get_user(request))
-    if identity is None or not identity.allows("VIEW_OPERATION"):
+    if (
+        identity is None
+        or not identity.allows("VIEW_OPERATION")
+        or not company_has_financial_access(identity.staff.unit.company_id)
+    ):
         return None
     sectors = (
         frozenset(str(value) for value in assigned_sectors(identity))

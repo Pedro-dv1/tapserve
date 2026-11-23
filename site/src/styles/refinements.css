@@ -23,9 +23,6 @@
 .phone-speaker { position: absolute; z-index: 1; inset: 12px auto auto 39%; width: 22%; height: 9px; border-radius: 20px; background: #171817; }
 .hero-phone .phone-preview { width: 100%; border-radius: 30px; padding: 6px; }
 .hero-phone .phone-preview img { border-radius: 22px; }
-.value-strip > div { justify-content: center; padding-inline: 18px; }
-.value-strip > div:first-child { justify-content: flex-start; }
-.value-strip > div:last-child { justify-content: flex-end; }
 .nfc-plaque { display: grid; place-items: center; min-width: 0; padding: clamp(20px, 4vw, 50px); aspect-ratio: 1; border-radius: 16px; background: #f0efea; }
 .nfc-plaque .plaque { width: min(100%, 330px); height: auto; max-height: 520px; filter: drop-shadow(0 16px 18px #1112); }
 .nfc-copy { max-width: 42ch; margin-block: 28px 0; }
@@ -99,8 +96,6 @@
   .hero-product > .plaque { width: 250px; height: 375px; margin: 0 75px 0 0; }
   .hero-phone { width: 175px; right: 0; bottom: 34px; }
   .hero-caption { right: 0; bottom: 8px; font-size: 9px; }
-  .value-strip > div { justify-content: flex-start !important; padding: 20px 8px; }
-  .value-strip strong { font-size: 23px; }
   .nfc-plaque { aspect-ratio: 1; padding: 20px; }
   .nfc-plaque .plaque { max-height: 360px; width: auto; max-width: 100%; }
   .phone-preview { width: 270px; }

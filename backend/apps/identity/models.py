@@ -124,6 +124,7 @@ class PlatformAuditEvent(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     operator = models.ForeignKey(PlatformOperator, on_delete=models.PROTECT)
     action = models.CharField(max_length=40)
+    reason = models.CharField(max_length=300, blank=True, default="")
     resource_id = models.CharField(max_length=36)
     created_at = models.DateTimeField(auto_now_add=True)
 

@@ -83,9 +83,18 @@ ELEVATED_PERMISSIONS = {
 MANAGEMENT_ROLES = {"OWNER", "ADMIN", "MANAGER"}
 
 
-class IsActiveStaff(BasePermission):
+class IsAuthenticatedStaff(BasePermission):
     def has_permission(self, request, view):
         return request.auth is not None
+
+
+class IsActiveStaff(IsAuthenticatedStaff):
+    def has_permission(self, request, view):
+        from apps.billing.entitlements import company_has_financial_access
+
+        return super().has_permission(request, view) and company_has_financial_access(
+            request.auth.staff.unit.company_id
+        )
 
 
 class CanManageStaff(IsActiveStaff):

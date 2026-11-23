@@ -47,6 +47,14 @@ test('staff contracts reject missing grants, wrong active flag and invalid stren
   assert.throws(() => decodeStaffPage({ count: -1, results: [] }));
 });
 
+test('staff context requires an explicit financial authorization from the server', () => {
+  const context = { staff: { id: 'a', name: 'Ana', login_code: 'ana', role: 'OWNER', active: true, permissions: [] },
+    auth_strength: 'password', company_name: 'Café', unit_name: 'Centro', unit_id: 'u1' };
+  assert.throws(() => decodeContext(context), /autorização da assinatura/);
+  assert.throws(() => decodeContext({ ...context, financial_access: 'true' }), /autorização da assinatura/);
+  assert.equal(decodeContext({ ...context, financial_access: false }).financial_access, false);
+});
+
 test('cookie mutations obtain CSRF and send one request without automatic replay', async () => {
   const calls = [];
   globalThis.fetch = async (path, options) => {
@@ -59,6 +67,18 @@ test('cookie mutations obtain CSRF and send one request without automatic replay
     assert.equal(calls[1][1].credentials, 'same-origin');
     assert.equal(calls[1][1].headers['X-CSRFToken'], 'masked-token');
     assert.equal(calls[1][1].body, '{}');
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test('accepted signup can return an empty body or JSON', async () => {
+  let accepted = new Response(null, { status: 202 });
+  globalThis.fetch = async path => path.endsWith('/csrf/') ? Response.json({ csrf_token: 'masked-token' }) : accepted;
+  try {
+    assert.equal(await request('/api/v1/auth/register/', 'POST', {}), null);
+    accepted = Response.json({ queued: true }, { status: 202 });
+    assert.deepEqual(await request('/api/v1/auth/register/', 'POST', {}), { queued: true });
+    accepted = new Response('{', { status: 202 });
+    await assert.rejects(request('/api/v1/auth/register/', 'POST', {}), SyntaxError);
   } finally { globalThis.fetch = originalFetch; }
 });
 

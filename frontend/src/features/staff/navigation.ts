@@ -23,8 +23,13 @@ const attendantNavigation: StaffPage[] = [
   { href: '/staff/production', label: 'Produção', icon: 'ready', group: 'Expediente', permissions: ['VIEW_OPERATION', 'UPDATE_PRODUCTION_STATUS'], strong: false },
 ];
 
+const ownerNavigation: StaffPage[] = [
+  { href: '/admin', label: 'Visão geral', icon: 'table', group: 'Gestão', permissions: [], strong: true },
+  { href: '/admin/assinatura', label: 'Assinatura', icon: 'receipt', group: 'Gestão', permissions: [], strong: true },
+];
+
 export function staffPages(context: StaffContext) {
-  const pages = isManagement(context) ? adminNavigation : attendantNavigation;
+  const pages = context.staff.role === 'OWNER' ? [...ownerNavigation, ...adminNavigation] : isManagement(context) ? adminNavigation : attendantNavigation;
   return pages.filter(page => (!page.strong || context.auth_strength === 'password') && page.permissions.every(permission => context.staff.permissions.includes(permission)));
 }
 
@@ -37,6 +42,7 @@ export function staffHome(context: StaffContext) {
 export function staffPath(context: StaffContext, path: string) {
   if (!isManagement(context)) return path === '/staff' ? staffHome(context) : path;
   if (path === '/staff') return '/admin/staff';
+  if (path === '/admin' && context.staff.role === 'OWNER' && context.auth_strength === 'password') return path;
   if (path === '/admin' || path === '/staff/more') return staffHome(context);
   return path.replace(/^\/staff\//, '/admin/');
 }

@@ -3,8 +3,20 @@ import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { test } from 'node:test';
 import { routes } from '../src/data/routes.ts';
 import { contact } from '../src/config/contact.ts';
+import { appRoute } from '../../frontend/src/app/routes.ts';
 
 const root = new URL('../', import.meta.url);
+test('the homepage hero and footer omit the retired copy', () => {
+  const homepage = readFileSync(new URL('dist/index.html', root), 'utf8');
+  const hero = homepage.match(/<section class="hero"[\s\S]+?<\/section>/)?.[0];
+  const footer = homepage.match(/<footer\b[\s\S]+?<\/footer>/)?.[0];
+  assert.ok(hero);
+  assert.ok(footer);
+  assert.doesNotMatch(hero, /Acesso NFC|Sem instalar app|Opera\u00e7\u00e3o conectada/);
+  assert.doesNotMatch(homepage, /Aproxime\. Pe\u00e7a\. Acompanhe\. Organize\./);
+  assert.doesNotMatch(footer, /Da primeira escolha/);
+});
+
 test('13 prerendered routes, semantic content, local images/links, legal guards and no contact forms', () => {
   assert.equal(routes.length, 13);
   for (const route of routes) {
@@ -16,7 +28,7 @@ test('13 prerendered routes, semantic content, local images/links, legal guards 
     assert.match(html, /id="site-preloader"[^>]*\bhidden\b/);
     assert.match(html, /assets\/brand\/loader\.js/);
     for (const [, url] of html.matchAll(/(?:src|href)="(\/[^"#?]*)/g)) {
-      if (url === '/') continue;
+      if (url === '/' || (url === '/cadastro' && appRoute(url) === 'owner')) continue;
       const local = new URL(`dist${url.startsWith('/assets/') || url.endsWith('.html') ? url : `${url}/index.html`}`, root);
       assert.ok(existsSync(local), `${route.path}: ${url}`);
     }

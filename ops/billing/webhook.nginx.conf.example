@@ -1,0 +1,5 @@
+# Include inside the application's HTTPS server block.
+location = /api/v1/billing/webhooks/asaas/ {
+    client_max_body_size 256k;
+    proxy_pass https://tapserve_asgi;
+}

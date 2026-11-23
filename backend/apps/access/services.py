@@ -141,9 +141,20 @@ def configure_identifier(identity, identifier, data):
     return point
 
 
+def create_point_record(**fields):
+    token = secrets.token_urlsafe(32)
+    return ServicePoint.objects.create(
+        **fields, token_digest=digest(token), token_ciphertext=cipher().encrypt(token.encode())
+    )
+
+
 @transaction.atomic
 def create_point(identity, data: dict):
     require_permission(identity, "MANAGE_SERVICE_POINTS")
+    from apps.billing.entitlements import lock_managed_company, require_capacity
+
+    company_id = identity.staff.unit.company_id
+    lock_managed_company(company_id)
     Unit.objects.select_for_update().get(id=identity.staff.unit_id)
     previous = replay(
         str(identity.staff.id),
@@ -154,6 +165,7 @@ def create_point(identity, data: dict):
     )
     if previous:
         return previous.response
+    require_capacity(company_id, "tables" if data["type"] == "TABLE" else None)
     from apps.catalog.models import Menu
 
     menu = None
@@ -169,10 +181,9 @@ def create_point(identity, data: dict):
             menu = candidates[0]
         elif candidates:
             raise ValidationError({"menu": "Selecione o cardápio deste ponto."})
-    token = secrets.token_urlsafe(32)
     try:
         with transaction.atomic():
-            point = ServicePoint.objects.create(
+            point = create_point_record(
                 unit=identity.staff.unit,
                 menu=menu,
                 number=data.get("number"),
@@ -180,8 +191,6 @@ def create_point(identity, data: dict):
                 type=data["type"],
                 nfc_enabled=data["nfc_enabled"],
                 qr_enabled=data["qr_enabled"],
-                token_digest=digest(token),
-                token_ciphertext=cipher().encrypt(token.encode()),
             )
     except IntegrityError as error:
         raise ValidationError({"number": "Número já cadastrado nesta unidade."}) from error
@@ -293,6 +302,9 @@ def exchange(request, token: str):
         )
         if point is None:
             raise NotFound()
+        from apps.billing.entitlements import require_operation
+
+        require_operation(point.unit.company_id, lock=False)
         if not point.qr_enabled and not point.nfc_enabled:
             raise NotFound()
         from apps.orders.models import ServiceSession, SessionPoint

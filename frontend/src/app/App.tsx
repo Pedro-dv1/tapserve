@@ -1,12 +1,14 @@
 import { LoadingSkeleton } from '../components/Interface';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { getHealth } from '../lib/api';
-import { appRoute } from './routes';
+import { appRoute, subscriptionStatusPath } from './routes';
 import NotFound from './NotFound';
+import { watchMobileKeyboard } from '../lib/mobileKeyboard';
 
 type Status = { kind: 'loading' } | { kind: 'ready' } | { kind: 'error'; message: string };
 
 export function App() {
+  useEffect(watchMobileKeyboard, []);
   const [path, setPath] = useState(window.location.pathname);
   const [entering, setEntering] = useState(() => appRoute(window.location.pathname) === 'customer' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   useEffect(() => { const changed = () => setPath(window.location.pathname); window.addEventListener('popstate', changed); return () => window.removeEventListener('popstate', changed); }, []);
@@ -18,6 +20,12 @@ export function App() {
     return () => media.removeEventListener('change', reduced);
   }, []);
   const route = appRoute(path);
+  useEffect(() => {
+    if (route === 'subscription-redirect') window.location.replace(subscriptionStatusPath);
+  }, [route]);
+  if (route === 'subscription-redirect') return <main><LoadingSkeleton variant="staff" /></main>;
+  if (route === 'owner') return <Suspense fallback={<main><LoadingSkeleton variant="staff" /></main>}><OwnerScreen /></Suspense>;
+  if (route === 'legal') return <Suspense fallback={<main><LoadingSkeleton variant="health" /></main>}><PublicLegalPage kind={path.replace(/\/$/, '') === '/termos' ? 'termos' : 'privacidade'} /></Suspense>;
   if (route === 'customer') return <>{entering && <div className="customer-entrance" role="status" aria-label="Abrindo TapServe" onAnimationEnd={event => { if (event.target === event.currentTarget) setEntering(false); }}><img src="/brand/TapServe_logo_wordmark.svg" alt="TapServe" /></div>}<div hidden={entering}><Suspense fallback={<main><LoadingSkeleton variant="menu" /></main>}><CustomerScreen /></Suspense></div></>;
   if (route === 'platform') return <Suspense fallback={<main><LoadingSkeleton variant="staff" /></main>}><PlatformScreen /></Suspense>;
   if (route === 'staff') {
@@ -26,9 +34,11 @@ export function App() {
   return route === 'health' ? <HealthScreen /> : <main><NotFound /></main>;
 }
 
+const OwnerScreen = lazy(() => import('../features/billing/OwnerScreen'));
 const StaffScreen = lazy(() => import('../features/staff/StaffScreen'));
 const PlatformScreen = lazy(() => import('../features/staff/PlatformScreen'));
 const CustomerScreen = lazy(() => import('../features/customer/CustomerScreen'));
+const PublicLegalPage = lazy(() => import('../legal/LegalDocument'));
 
 function HealthScreen() {
   const [status, setStatus] = useState<Status>({ kind: 'loading' });

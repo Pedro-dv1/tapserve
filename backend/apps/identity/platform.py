@@ -183,6 +183,9 @@ class PlatformUnitView(PlatformView):
                 )
                 if company is None:
                     raise ValidationError("Empresa indisponível.")
+                from apps.billing.entitlements import require_capacity
+
+                require_capacity(company.pk, "units")
                 unit = Unit.objects.create(
                     company=company,
                     name=data.validated_data["name"],

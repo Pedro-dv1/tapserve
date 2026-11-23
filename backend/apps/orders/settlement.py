@@ -197,6 +197,10 @@ def change_settlement(identity, identifier, data, action, *, receipt_id=None):
 
 @transaction.atomic
 def _change_settlement(identity, identifier, data, action, *, receipt_id):
+    if action == "REOPEN":
+        from apps.billing.entitlements import lock_managed_company
+
+        lock_managed_company(identity.staff.unit.company_id)
     session, points = lock_session(identity, identifier)
     require_session_access(
         identity,
@@ -215,6 +219,9 @@ def _change_settlement(identity, identifier, data, action, *, receipt_id):
     if session.version != data["expected_version"]:
         raise Conflict("O atendimento mudou. Confira os valores atuais antes de continuar.")
     if action == "REOPEN":
+        from apps.billing.entitlements import require_operation
+
+        require_operation(identity.staff.unit.company_id)
         reopen_session(session, points, data["reason"])
     else:
         if session.status not in OPEN_STATES:

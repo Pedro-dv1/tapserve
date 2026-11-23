@@ -84,6 +84,9 @@ def _submit_order(identity, data, *, manual):
         staff = None
         device = identity
         actor = str(device.id)
+    from apps.billing.entitlements import lock_managed_company, require_operation
+
+    lock_managed_company(unit.company_id)
     point = (
         ServicePoint.objects.select_for_update(of=("self",))
         .filter(id=point_id, unit=unit, active=True, unit__active=True, unit__company__active=True)
@@ -108,6 +111,7 @@ def _submit_order(identity, data, *, manual):
     )
     if previous:
         return previous.response
+    require_operation(unit.company_id)
     if manual and "expected_session_id" in data and data["expected_session_id"] != getattr(session, "id", None):
         raise Conflict("A ocupação desta mesa mudou. Confira a mesa antes de enviar outro pedido.")
     # Deterministic product locks before group/option pricing prevent price races and deadlocks.

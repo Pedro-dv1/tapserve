@@ -55,6 +55,7 @@ INSTALLED_APPS = [
     "apps.access",
     "apps.catalog",
     "apps.orders",
+    "apps.billing",
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
@@ -149,6 +150,27 @@ HEALTH_IP_LIMIT = env.int("HEALTH_IP_LIMIT", default=600)
 if min(BOOTSTRAP_IP_LIMIT, BOOTSTRAP_BROWSER_LIMIT, HEALTH_IP_LIMIT) < 1:
     raise ImproperlyConfigured("Bootstrap and health limits must be positive")
 PUBLIC_APP_ORIGIN = env("PUBLIC_APP_ORIGIN", default="http://127.0.0.1:5173").rstrip("/")
+SAAS_SELF_SERVICE_ENABLED = env.bool("SAAS_SELF_SERVICE_ENABLED", default=False)
+SAAS_TERMS_VERSION = env("SAAS_TERMS_VERSION", default="")
+SAAS_PRIVACY_VERSION = env("SAAS_PRIVACY_VERSION", default="")
+GOOGLE_OAUTH_CLIENT_ID = os.environ.get("GOOGLE_OAUTH_CLIENT_ID", "")
+GOOGLE_OAUTH_CLIENT_SECRET = os.environ.get("GOOGLE_OAUTH_CLIENT_SECRET", "")
+ASAAS_ENVIRONMENT = env("ASAAS_ENVIRONMENT", default="sandbox").lower()
+ASAAS_API_URL = env("ASAAS_API_URL", default="https://api-sandbox.asaas.com/v3").rstrip("/")
+ASAAS_API_KEY = os.environ.get("ASAAS_API_KEY", "")
+ASAAS_WEBHOOK_TOKEN = os.environ.get("ASAAS_WEBHOOK_TOKEN", "")
+ASAAS_PIX_OFFER_ENABLED = env.bool("ASAAS_PIX_OFFER_ENABLED", default=False)
+ASAAS_INTERNAL_TEST_CARD_CENTS = env.int("ASAAS_INTERNAL_TEST_CARD_CENTS", default=100)
+ASAAS_INTERNAL_TEST_PIX_CENTS = env.int("ASAAS_INTERNAL_TEST_PIX_CENTS", default=100)
+BILLING_GRACE_DAYS = env.int("BILLING_GRACE_DAYS", default=7)
+EMAIL_HOST = env("EMAIL_HOST", default="localhost")
+EMAIL_PORT = env.int("EMAIL_PORT", default=587)
+EMAIL_HOST_USER = env("EMAIL_HOST_USER", default="")
+EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=True)
+EMAIL_TIMEOUT = 8
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="TapServe <no-reply@localhost>")
+PASSWORD_RESET_TIMEOUT = 3600
 TAPSERVE_TOKEN_KEYS = env.list("TAPSERVE_TOKEN_KEYS", default=[])
 if len(TAPSERVE_TOKEN_KEYS) > 3:
     raise ImproperlyConfigured("Configure at most three active token encryption keys")

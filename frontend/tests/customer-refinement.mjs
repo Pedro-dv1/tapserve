@@ -62,7 +62,7 @@ await context.route('**/api/v1/**', async route => {
     if (failDelete) { failDelete = false; return failure('Este participante possui pedidos confirmados e precisa permanecer no histórico.', 409); }
     session.participants = []; return route.fulfill({ status: 204 });
   }
-  if (path === '/api/v1/staff/me/') return reply({ staff: { id, name: 'Administrador', login_code: 'admin', role: 'ADMIN', active: true, permissions: ['MANAGE_SETTINGS'] }, auth_strength: 'password', company_name: 'Restaurante', unit_id: id, unit_name: 'Centro' });
+  if (path === '/api/v1/staff/me/') return reply({ staff: { id, name: 'Administrador', login_code: 'admin', role: 'ADMIN', active: true, permissions: ['MANAGE_SETTINGS'] }, auth_strength: 'password', financial_access: true, company_name: 'Restaurante', unit_id: id, unit_name: 'Centro' });
   if (path === '/api/v1/admin/order-policy/') return reply({ customer_edit_window_minutes: 3 });
   if (path === '/api/v1/admin/unit-logo/') {
     if (method !== 'GET') { logoWrites++; logoUrl = method === 'DELETE' ? null : '/api/v1/admin/unit-logo/image/?v=0123456789abcdef'; }

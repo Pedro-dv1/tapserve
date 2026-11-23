@@ -12,7 +12,7 @@ from common.api import CookieMutationAPIView, page_serializer
 
 from .authentication import StaffIdentity
 from .models import AuditEvent, Role, Staff
-from .permissions import CanManageStaff, IsActiveStaff, require_permission
+from .permissions import CanManageStaff, IsActiveStaff, IsAuthenticatedStaff, require_permission
 from .serializers import (
     ContextOutput,
     ListQuery,
@@ -30,12 +30,15 @@ from .services import authenticate_staff, create_staff, delete_staff, update_sta
 
 
 def context_data(staff: Staff, strong: bool) -> dict:
+    from apps.billing.entitlements import company_has_financial_access
+
     return {
         "staff": StaffOutput(staff).data,
         "company_name": staff.unit.company.name,
         "unit_id": str(staff.unit_id),
         "unit_name": staff.unit.name,
         "auth_strength": "password" if strong else "pin",
+        "financial_access": company_has_financial_access(staff.unit.company_id),
     }
 
 
@@ -75,7 +78,7 @@ class PasswordLoginView(CookieMutationAPIView):
 
 
 class StaffMeView(CookieMutationAPIView):
-    permission_classes = [IsActiveStaff]
+    permission_classes = [IsAuthenticatedStaff]
 
     @extend_schema(responses=ContextOutput)
     def get(self, request):
@@ -118,6 +121,8 @@ class StaffUnitsView(CookieMutationAPIView):
     def post(self, request):
         data = UnitSelectionInput(data=request.data)
         data.is_valid(raise_exception=True)
+        from .mfa import session_verified
+
         with transaction.atomic():
             staff = (
                 self.memberships(request)
@@ -127,6 +132,8 @@ class StaffUnitsView(CookieMutationAPIView):
             )
             if staff is None:
                 raise NotFound()
+            if not session_verified(request.session, request.user, staff=staff):
+                raise PermissionDenied()
             AuditEvent.objects.create(
                 unit=staff.unit,
                 staff=staff,
@@ -145,7 +152,7 @@ class StaffUnitsView(CookieMutationAPIView):
 
 
 class LogoutView(CookieMutationAPIView):
-    permission_classes = [IsActiveStaff]
+    permission_classes = [IsAuthenticatedStaff]
 
     @extend_schema(request=StrictSerializer, responses={204: None})
     def post(self, request):

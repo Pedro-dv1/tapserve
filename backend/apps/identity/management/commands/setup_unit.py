@@ -11,10 +11,8 @@ from django.core.management.base import BaseCommand, CommandError
 from django.core.validators import validate_slug
 from django.db import transaction
 
-from apps.identity.models import AuditEvent, Role, Staff
 from apps.identity.permissions import ROLE_DEFAULTS
-from apps.identity.services import initialize_roles
-from apps.organizations.models import Company, Unit
+from apps.identity.provisioning import provision_first_unit
 
 
 class Command(BaseCommand):
@@ -70,33 +68,11 @@ def configure_unit(options, password, pin):
     if user is not None and (not user.is_active or not user.check_password(password)):
         raise CommandError("Credenciais inválidas para a identidade existente.")
     with transaction.atomic():
-        company, _ = Company.objects.get_or_create(
-            slug=options["company"], defaults={"name": options["company_name"]}
-        )
-        unit, _ = Unit.objects.get_or_create(
-            company=company, slug=options["unit"], defaults={"name": options["unit_name"]}
-        )
-        if not company.active or not unit.active:
-            raise CommandError("Empresa/unidade desativada.")
-        initialize_roles(unit)
         if user is None:
             user = user_type.objects.create_user(username=options["username"], password=password)
-        role = Role.objects.get(unit=unit, name=options["role"])
-        staff, created = Staff.objects.get_or_create(
-            unit=unit,
-            login_code=options["username"],
-            defaults={
-                "user": user,
-                "role": role,
-                "name": options["name"],
-                "pin_hash": make_password(pin, hasher="argon2"),
-            },
+        return provision_first_unit(
+            user=user, company_slug=options["company"], company_name=options["company_name"],
+            unit_slug=options["unit"], unit_name=options["unit_name"], name=options["name"],
+            login_code=options["username"], pin_hash=make_password(pin, hasher="argon2"),
+            role_name=options["role"], refresh_grants=options["refresh_role_grants"],
         )
-        if staff.user_id != user.id or staff.role_id != role.id:
-            raise CommandError("Identidade já vinculada; nenhuma credencial foi alterada.")
-        if created or options["refresh_role_grants"]:
-            staff.permissions.set(role.suggested_permissions.all())
-            AuditEvent.objects.create(
-                unit=unit, staff=staff, action="UNIT_CONFIGURED", resource_id=str(unit.id)
-            )
-    return staff

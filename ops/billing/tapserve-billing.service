@@ -1,0 +1,18 @@
+[Unit]
+Description=TapServe billing inbox, reconciliation and email
+
+[Service]
+Type=oneshot
+User=tapserve
+Group=tapserve
+WorkingDirectory=/srv/tapserve/current/backend
+EnvironmentFile=/etc/tapserve/production.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/srv/tapserve/venv/bin/python manage.py run_billing --settings=config.settings.prod
+TimeoutStartSec=300
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+

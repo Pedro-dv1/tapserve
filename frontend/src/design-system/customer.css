@@ -348,3 +348,6 @@ button.product-copy { flex: 1; padding: 1px 0 0; text-align: left; background: t
 .establishment-logo { display: block; width: min(220px, 100%); height: 96px; object-fit: contain; object-position: center; margin: 0 auto 24px; }
 .home-service-actions .ui-feedback p { margin: 0; color: inherit; }
 .request-actions { margin: 16px 0; }
+.customer-legal-links { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 20px; padding: 20px; color: #55564f; font-size: 12px; }
+.customer-legal-links a { display: inline-flex; align-items: center; min-height: 44px; color: inherit; text-underline-offset: 3px; }
+.customer-legal-links span { width: 100%; text-align: center; }

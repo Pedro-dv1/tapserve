@@ -54,3 +54,7 @@ Fases verificadas por leitura, inspeção dos arquivos gerados e checks de códi
 - Graphify: `graphify update .` concluído (AST, sem LLM/API), com 2555 nós / 9421 arestas / 136 comunidades na primeira conferência. Nova demo localizada por `graphify query 'demoReducer'`.
 
 O checklist indica execução das fases possíveis, não aprovação de lançamento. Pendências de captura, fotografia, QA visual, oferta e jurídico continuam abertas nos documentos específicos.
+
+## 14/11/2026 — Preloader do site
+
+O preloader de marca existente também foi ligado às páginas institucionais. Entrada de 600 ms, saída suave e limite de espera de 1,6 s; com movimento reduzido, não há tempo mínimo ou animação. O conteúdo pré-renderizado continua acessível quando JavaScript está desativado. Loader e recuperação do cardápio preservados. Testes cobrem a entrada, liberação por timeout e movimento reduzido.

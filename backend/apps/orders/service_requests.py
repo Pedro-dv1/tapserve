@@ -117,6 +117,10 @@ def _create_request(device, data):
     previous = replay(str(device.id), "CALL_CREATE", str(point.id), data["idempotency_key"], data)
     if previous:
         return previous.response
+    if data["kind"] != "CHECK":
+        from apps.billing.entitlements import require_operation
+
+        require_operation(point.unit.company_id, lock=False)
     if data["kind"] == "PACKAGING" and (
         not point.unit.leftover_packaging_enabled or session is None
     ):

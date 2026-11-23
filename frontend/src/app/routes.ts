@@ -7,10 +7,15 @@ export function customerRoute(path: string) {
   return { tab: 'not-found' as const, product: '' };
 }
 
+export const subscriptionStatusPath = '/assinatura/status';
+
 export function appRoute(path: string) {
+  if (/^\/(?:admin\/faturamento|contratacao\/(?:pendente|sucesso))\/?$/.test(path)) return 'subscription-redirect';
+  if (/^\/(?:cadastro|login|verificar-email|recuperar-senha|redefinir-senha|onboarding|contratar|assinatura\/status)\/?$/.test(path)) return 'owner';
+  if (/^\/(privacidade|termos)\/?$/.test(path)) return 'legal';
   if (/^\/a\/[^/]+\/?$/.test(path) || customerRoute(path).tab !== 'not-found') return 'customer';
   if (/^\/staff(?:\/(?:login|points|menu|operation|orders|calls|more|production|settings))?\/?$/.test(path)) return 'staff';
-  if (/^\/admin(?:\/(?:staff|points|menu|operation|orders|calls|production|settings))?\/?$/.test(path)) return 'staff';
+  if (/^\/admin(?:\/(?:staff|points|menu|operation|orders|calls|production|settings|assinatura))?\/?$/.test(path)) return 'staff';
   if (/^\/platform\/?$/.test(path)) return 'platform';
   return path === '/' ? 'health' : 'not-found';
 }

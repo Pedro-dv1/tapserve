@@ -224,7 +224,8 @@ test('management has its complete independent shell; attendant has exactly its f
  for (const role of ['OWNER', 'ADMIN', 'MANAGER']) {
   const admin = { auth_strength: 'password', unit_name: 'Centro', company_name: 'Restaurante', staff: { role, name: 'Ana', permissions } };
   const pages = staffPages(admin);
-  assert.equal(pages.length, 8);
+  assert.equal(pages.length, role === 'OWNER' ? 10 : 8);
+  assert.equal(pages.some(page => page.href === '/admin/faturamento'), false);
   assert.equal(staffHome(admin), '/admin/operation');
   assert.equal(staffPath(admin, '/staff/production'), '/admin/production');
   const html = renderToStaticMarkup(React.createElement(AdminLayout, { context: admin, pages, current: pages[0], busy: false, leave() {} }));

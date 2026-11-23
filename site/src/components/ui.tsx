@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import type { ReactNode } from 'react';
 import { contact } from '../config/contact';
+import { registrationUrl } from '../config/registration';
 
 export function Icon({ name, size = 22 }: { name: 'arrow' | 'mail' | 'message' | 'nfc' | 'check' | 'plus' | 'close' | 'menu'; size?: number }) {
   const paths = {
@@ -35,7 +36,7 @@ export function Tabs({ labels, children, active, change, name }: { labels: strin
 export function Accordion({ items }: { items: { id: string; question: string; answer: string }[] }) {
   return <div className="accordion">{items.map(item => <details id={item.id} key={item.id}><summary>{item.question}<span aria-hidden="true">+</span></summary><p>{item.answer}</p></details>)}</div>;
 }
-export function FinalCTA() { return <section className="final-cta"><div className="wrap"><h2>Seu próximo atendimento<br />pode começar aqui.</h2><p>Conheça o TapServe no contexto do seu estabelecimento.</p><ContactButtons /></div></section>; }
+export function FinalCTA() { return <section className="final-cta"><div className="wrap"><h2>Seu próximo atendimento<br />pode começar aqui.</h2><p>Conheça o TapServe no contexto do seu estabelecimento.</p><div className="contact-buttons"><LinkButton href={registrationUrl}>Criar conta</LinkButton><LinkButton secondary>Solicitar demonstração</LinkButton></div></div></section>; }
 export function MobileMenu() {
   const [open, setOpen] = useState(false);
   return <div className="mobile-menu" onKeyDown={event => { if (event.key === 'Escape') { setOpen(false); event.currentTarget.querySelector('button')?.focus(); } }}><button className="icon-button" aria-label={open ? 'Fechar menu' : 'Abrir menu'} aria-expanded={open} aria-controls="mobile-nav" onClick={() => setOpen(value => !value)}><Icon name={open ? 'close' : 'menu'} /></button><nav id="mobile-nav" hidden={!open} aria-label="Navegação mobile">

@@ -31,7 +31,7 @@ from .models import (
     PlatformOperator,
     Staff,
 )
-from .permissions import ELEVATED_PERMISSIONS, MANAGEMENT_ROLES, IsActiveStaff
+from .permissions import ELEVATED_PERMISSIONS, MANAGEMENT_ROLES, IsAuthenticatedStaff
 from .serializers import StrictSerializer
 from .services import complete_staff_login, rate_limit
 
@@ -48,11 +48,20 @@ def token_cipher():
 
 
 def requires_mfa(staff):
-    return staff.user_id is not None and (
-        staff.role.name in {"OWNER", "ADMIN"}
+    if staff.user_id is None:
+        return False
+    if MfaCredential.objects.filter(user_id=staff.user_id, confirmed_at__isnull=False).exists():
+        return True
+    if staff.role.name == "OWNER":
+        from apps.billing.models import OwnerRegistration
+
+        return not OwnerRegistration.objects.filter(
+            user_id=staff.user_id, company_id=staff.unit.company_id, verified_at__isnull=False,
+        ).exists()
+    return (
+        staff.role.name == "ADMIN"
         or staff.role.name in MANAGEMENT_ROLES
         and staff.permissions.filter(code__in=ELEVATED_PERMISSIONS).exists()
-        or MfaCredential.objects.filter(user_id=staff.user_id, confirmed_at__isnull=False).exists()
     )
 
 
@@ -295,7 +304,7 @@ def change_credential(request, *, realm, remove=False):
 
 
 class StaffMfaSettingsView(CookieMutationAPIView):
-    permission_classes = [IsActiveStaff]
+    permission_classes = [IsAuthenticatedStaff]
     realm = "STAFF"
 
     def check_strong(self, request):

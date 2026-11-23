@@ -19,7 +19,7 @@ export async function getHealth(signal: AbortSignal): Promise<Health> {
 }
 
 export type Staff = { id: string; name: string; login_code: string; role: string; active: boolean; permissions: string[] };
-export type StaffContext = { staff: Staff; company_name: string; unit_id: string; unit_name: string; auth_strength: 'pin' | 'password' };
+export type StaffContext = { staff: Staff; company_name: string; unit_id: string; unit_name: string; auth_strength: 'pin' | 'password'; financial_access: boolean };
 export type Role = { id: string; name: string; permissions: string[] };
 export type StaffPage = { count: number; next: string | null; previous: string | null; results: Staff[] };
 
@@ -43,7 +43,8 @@ export function decodeStaff(data: unknown): Staff {
 export function decodeContext(data: unknown): StaffContext {
   const row = record(data);
   if (row.auth_strength !== 'pin' && row.auth_strength !== 'password') throw new Error('Resposta inválida do serviço.');
-  return { staff: decodeStaff(row.staff), company_name: text(row.company_name), unit_id: text(row.unit_id), unit_name: text(row.unit_name), auth_strength: row.auth_strength };
+  if (typeof row.financial_access !== 'boolean') throw new Error('Não foi possível verificar a autorização da assinatura.');
+  return { staff: decodeStaff(row.staff), company_name: text(row.company_name), unit_id: text(row.unit_id), unit_name: text(row.unit_name), auth_strength: row.auth_strength, financial_access: row.financial_access };
 }
 export function decodeRoles(data: unknown): Role[] {
   if (!Array.isArray(data)) throw new Error('Resposta inválida do serviço.');
@@ -56,7 +57,7 @@ export function decodeStaffPage(data: unknown): StaffPage {
   return { count: row.count as number, next: row.next === null ? null : text(row.next), previous: row.previous === null ? null : text(row.previous), results: [...new Map(staff.map(person => [person.id, person])).values()] };
 }
 
-export async function request(path: string, method = 'GET', body?: unknown, signal?: AbortSignal): Promise<unknown> {
+export async function request(path: string, method = 'GET', body?: unknown, signal?: AbortSignal, timeoutMs = body instanceof FormData ? 120_000 : 10_000): Promise<unknown> {
   if (!path.startsWith('/api/v1/')) throw new Error('Endereço de API inválido.');
   const headers: Record<string, string> = {};
   if (method !== 'GET') {
@@ -64,7 +65,7 @@ export async function request(path: string, method = 'GET', body?: unknown, sign
     headers['X-CSRFToken'] = text(token.csrf_token);
     if (!(body instanceof FormData)) headers['Content-Type'] = 'application/json';
   }
-  const timeout = AbortSignal.timeout(body instanceof FormData ? 120_000 : 10_000);
+  const timeout = AbortSignal.timeout(timeoutMs);
   const options: RequestInit = { method, credentials: 'same-origin', cache: 'no-store', headers, signal: signal ? AbortSignal.any([signal, timeout]) : timeout };
   if (body !== undefined) options.body = body instanceof FormData ? body : JSON.stringify(body);
   let response: Response;
@@ -96,7 +97,12 @@ export async function request(path: string, method = 'GET', body?: unknown, sign
     if (Object.keys(fields).length) message = Object.values(fields).join(' ');
     throw new ApiError(response.status, message, fields);
   }
-  return response.status === 204 ? null : response.json() as Promise<unknown>;
+  if (response.status === 204) return null;
+  if (response.status === 202) {
+    const body = await response.text();
+    return body === '' ? null : JSON.parse(body) as unknown;
+  }
+  return response.json() as Promise<unknown>;
 }
 
 export type Point = { id: string; number?: number | null; name: string; type: string; active: boolean; access_enabled: boolean; token_version: number; nfc_enabled: boolean; qr_enabled: boolean; block_new_devices: boolean; menu?: string | null };
