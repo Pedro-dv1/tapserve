@@ -231,6 +231,25 @@ def active_device(token: str | None):
     )
     if device is None or device.point_token_version != device.point.token_version:
         return None
+    from apps.billing.entitlements import operation_restricted
+    from apps.commerce.models import Contract
+    from apps.commerce.services import CLEARED, READY
+
+    if operation_restricted(device.point.unit):
+        return None
+    if device.tag_id or (
+        device.point.type == "TABLE"
+        and Contract.objects.filter(subscription__company_id=device.point.unit.company_id).exists()
+    ):
+        from apps.commerce.models import Tag
+
+        delivered = Q(shipment__accepted_at__isnull=False) | Q(shipment__delivered_at__isnull=False)
+        if not device.point.access_enabled or not device.point.nfc_enabled or not Tag.objects.filter(
+            delivered,
+            pk=device.tag_id, point=device.point, revoked_at=None, state__in=READY,
+            shipment__disputed_at__isnull=True, shipment__order__financial_state__in=CLEARED,
+        ).exists():
+            return None
     if device.session is not None and device.session.status not in {
         "OPEN",
         "CHECK_REQUESTED",
@@ -287,12 +306,17 @@ def exchange(request, token: str):
     browser = browser_nonce(request)
     if not isinstance(browser, str):
         raise PermissionDenied("Atualize a página.")
+    from apps.commerce.models import Contract, Tag
+    from apps.commerce.services import CLEARED, READY
+
     with transaction.atomic():
+        hashed = digest(token)
+        tag = Tag.objects.filter(token_digest=hashed, revoked_at=None, state__in=READY).first()
         point = (
             ServicePoint.objects.select_for_update(of=("self",))
             .select_related("unit__company")
             .filter(
-                token_digest=digest(token),
+                **({"pk": tag.point_id} if tag else {"token_digest": hashed}),
                 active=True,
                 access_enabled=True,
                 unit__active=True,
@@ -304,7 +328,22 @@ def exchange(request, token: str):
             raise NotFound()
         from apps.billing.entitlements import require_operation
 
-        require_operation(point.unit.company_id, lock=False)
+        commercial = Contract.objects.filter(subscription__company_id=point.unit.company_id).exists()
+        if commercial and point.type == "TABLE" and (
+            not tag or not point.nfc_enabled
+            or not Tag.objects.filter(
+                                      Q(shipment__accepted_at__isnull=False) | Q(shipment__delivered_at__isnull=False),
+                                      pk=tag.pk, point=point, revoked_at=None, state__in=READY,
+                                      shipment__disputed_at__isnull=True,
+                                      shipment__order__financial_state__in=CLEARED).exists()
+        ):
+            raise NotFound()
+        try:
+            require_operation(point.unit.company_id, unit_id=point.unit_id, lock=False)
+        except PermissionDenied:
+            if commercial:
+                raise NotFound() from None
+            raise
         if not point.qr_enabled and not point.nfc_enabled:
             raise NotFound()
         from apps.orders.models import ServiceSession, SessionPoint
@@ -322,6 +361,7 @@ def exchange(request, token: str):
         recovered = (
             DeviceAccess.objects.filter(
                 point=point,
+                tag=tag,
                 browser_digest=digest(browser),
                 point_token_version=point.token_version,
                 revoked_at__isnull=True,
@@ -344,9 +384,11 @@ def exchange(request, token: str):
             raise PermissionDenied()
         from .admission import admission_for
 
-        admission = admission_for(point, digest(browser), session)
-        if admission.status != "APPROVED":
-            return admission, None
+        admission = None
+        if not tag:
+            admission = admission_for(point, digest(browser), session)
+            if admission.status != "APPROVED":
+                return admission, None
         authorized = DeviceAccess.objects.filter(
             **({"session": session} if session is not None else {"point": point}),
             revoked_at__isnull=True,
@@ -360,6 +402,7 @@ def exchange(request, token: str):
         capability = secrets.token_urlsafe(32)
         device = DeviceAccess.objects.create(
             point=point,
+            tag=tag,
             session=session,
             token_digest=digest(capability),
             token_ciphertext=cipher().encrypt(capability.encode()),
@@ -367,8 +410,9 @@ def exchange(request, token: str):
             point_token_version=point.token_version,
             expires_at=timezone.now() + timedelta(hours=12),
         )
-        admission.device = device
-        admission.save(update_fields=["device"])
+        if admission:
+            admission.device = device
+            admission.save(update_fields=["device"])
         AuditEvent.objects.create(
             unit=point.unit, action="DEVICE_AUTHORIZED", resource_id=str(device.id)
         )

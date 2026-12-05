@@ -41,6 +41,8 @@ npm.cmd run test:browser
 
 As duas últimas verificações precisam do preview aberto. `test:browser` usa o servidor **playwright-local MCP em http://127.0.0.1:8931/mcp**; não inicia um navegador pelo sandbox. Se o navegador já estiver reservado por uma sessão MCP, informe o identificador dessa sessão por `TAPSERVE_MCP_SESSION`, sem imprimi-lo. A suíte valida 13 rotas e uma rota inexistente em 360, 390, 430, 768, 1024, 1280, 1440 e 1920 px, os fluxos interativos, todas as fotos selecionadas e o preloader lento/recuperação. Evidências e screenshots ficam em `test-results/`.
 
+O comando `npm run test:browser:local` usa a mesma matriz diretamente no Chrome instalado, como no workflow de CI. Se a porta padrão estiver ocupada, configure `TAPSERVE_SITE_PREVIEW_PORT` com a mesma porta no processo de preview e nas sessões de testes HTTP e de navegador.
+
 No refinamento final, TypeScript, lint, build de produção, nove testes e HTTP passaram. A auditoria MCP aprovou 112 combinações de rota/largura, os fluxos interativos e as fotos. O preloader final passou novamente após a correção de temporização em movimento reduzido. Uma tentativa intermediária de build encontrou `spawn EPERM`; a execução padrão seguinte concluiu sem alterações de segurança no sistema. Resultados e limitações estão no [relatório final](../docs/site/REFINAMENTO_FINAL_LANDING_2026-11-13.md).
 
 ## Assets e publicação

@@ -16,7 +16,7 @@ from apps.catalog.serializers import PublicMenuProductOutput
 from apps.catalog.services import point_menu
 from apps.catalog.views import popular_products
 from apps.identity.models import IdempotencyRecord
-from apps.identity.permissions import IsActiveStaff, require_permission
+from apps.identity.permissions import IsOperationalStaff, require_permission
 from apps.identity.serializers import StrictSerializer
 from apps.identity.services import rate_limit
 from common.api import CookieMutationAPIView, page_serializer
@@ -114,7 +114,7 @@ class ManualReceiptQuery(StrictSerializer):
 
 
 class ManualOrderReceiptView(CookieMutationAPIView):
-    permission_classes = [IsActiveStaff]
+    permission_classes = [IsOperationalStaff]
 
     @extend_schema(parameters=[ManualReceiptQuery], responses=dict)
     def get(self, request, key):
@@ -210,7 +210,7 @@ class PublicParticipantsView(PublicView):
         return Response(ParticipantOutput(participant).data, status=201)
 
 
-class CanCreateManualOrder(IsActiveStaff):
+class CanCreateManualOrder(IsOperationalStaff):
     def has_permission(self, request, view):
         return super().has_permission(request, view) and request.auth.allows("CREATE_MANUAL_ORDER")
 
@@ -243,7 +243,7 @@ class ManualOrderView(CookieMutationAPIView):
         return Response(submit_order(request.auth, data.validated_data, manual=True), status=201)
 
 
-class CanViewOperation(IsActiveStaff):
+class CanViewOperation(IsOperationalStaff):
     def has_permission(self, request, view):
         return (
             super().has_permission(request, view)

@@ -89,6 +89,7 @@ def plan_data(plan):
         "unit_limit": plan.unit_limit,
         "table_limit": plan.table_limit,
         "internal": plan.internal_test,
+        "featured": plan.pk == "COMMERCIAL",
     }
 
 
@@ -128,8 +129,10 @@ def subscription_data(sub):
         "extra_blocks": sub.extra_table_blocks,
         "table_limit": sub.plan.table_limit + sub.extra_table_blocks * EXTRA_TABLES,
         "authorization": authorization.status if authorization else None,
+        "commercial": hasattr(sub, "commercial_contract"),
         "can_cancel": bool(
-            sub.external_id and not sub.cancel_requested_at and not sub.provider_canceled_at
+            (sub.external_id or hasattr(sub, "commercial_contract"))
+            and not sub.cancel_requested_at and not sub.provider_canceled_at
         ),
         "checkout": checkout_data(sub.checkouts.order_by("-created_at").first()),
     }
@@ -185,6 +188,7 @@ class PlansView(BillingOwnerView):
         plans = Plan.objects.filter(active=True)
         authorized = (
             asaas.configured()
+            and settings.ASAAS_ENVIRONMENT == "sandbox"
             and OwnerRegistration.objects.filter(
                 company_id=self.company_id,
                 user=request.user,
@@ -193,6 +197,15 @@ class PlansView(BillingOwnerView):
         )
         if not authorized:
             plans = plans.filter(internal_test=False)
+        legacy = Subscription.objects.filter(company_id=self.company_id, checkouts__isnull=False).exists()
+        if settings.TAPSERVE_PHYSICAL_CHECKOUT_ENABLED and not legacy:
+            from apps.commerce.services import PLANS
+
+            plans = plans.filter(Q(code__in=PLANS) | Q(internal_test=True))
+        else:
+            from apps.commerce.services import PLANS
+
+            plans = plans.exclude(code__in=PLANS)
         return Response(
             {
                 "plans": [
@@ -210,6 +223,7 @@ class PlansView(BillingOwnerView):
                 "checkout_available": checkout_available(),
                 "grace_days": grace_days(),
                 "sandbox": settings.ASAAS_ENVIRONMENT == "sandbox",
+                "physical_checkout": settings.TAPSERVE_PHYSICAL_CHECKOUT_ENABLED and not legacy,
             }
         )
 
@@ -397,6 +411,8 @@ class PaymentPixView(BillingOwnerView):
             subscription__company_id=self.company_id,
             subscription__provider_canceled_at__isnull=True,
             status__in=PIX_PAYABLE,
+        ).filter(
+            Q(subscription__commercial_contract__isnull=True) | Q(due_date__lte=billing_today()),
         )
         payment = payable.first()
         if not payment:
@@ -439,11 +455,18 @@ class CancelView(BillingOwnerView):
         with transaction.atomic():
             Company.objects.select_for_update().get(pk=self.company_id)
             sub = Subscription.objects.filter(company_id=self.company_id).first()
-            if not sub or not sub.external_id:
+            if not sub or (not sub.external_id and not hasattr(sub, "commercial_contract")):
                 raise Conflict("Não há uma assinatura vinculada para cancelar.")
             if not sub.cancel_requested_at and not sub.provider_canceled_at:
                 sub.cancel_requested_at = timezone.now()
                 sub.save(update_fields=["cancel_requested_at"])
+                contract = getattr(sub, "commercial_contract", None)
+                if contract and not sub.external_id and contract.sync_state != "REVIEW":
+                    sub.provider_canceled_at = sub.cancel_requested_at
+                    sub.status = "CANCELED"
+                    sub.save(update_fields=["provider_canceled_at", "status"])
+                    contract.sync_state = "CANCELED"
+                    contract.save(update_fields=["sync_state"])
                 AuditEvent.objects.create(
                     unit=self.staff.unit,
                     staff=self.staff,
@@ -480,6 +503,7 @@ class UnitsView(BillingOwnerView):
 
 class PlanChangeInput(ReasonInput):
     plan = serializers.CharField(max_length=20)
+    extra_blocks = serializers.IntegerField(min_value=0, max_value=MAX_EXTRA_BLOCKS, required=False)
 
 
 class PlanChangeView(BillingOwnerView):
@@ -495,27 +519,37 @@ class PlanChangeView(BillingOwnerView):
             target = Plan.objects.filter(
                 code=data["plan"], active=True, internal_test=False
             ).first()
+            from apps.commerce.services import PLANS
+
+            commercial = sub and hasattr(sub, "commercial_contract")
+            blocks = data.get("extra_blocks", sub.extra_table_blocks if sub else 0)
             if (
                 not sub
                 or not subscription_allows_access(sub)
                 or sub.plan.internal_test
                 or sub.cancel_requested_at
                 or not target
-                or target == sub.plan
+                or (target == sub.plan and blocks == sub.extra_table_blocks)
+                or (commercial and target.pk not in PLANS)
+                or (not commercial and (target.pk in PLANS or blocks != sub.extra_table_blocks))
             ):
                 raise ValidationError("Selecione outro plano comercial para uma assinatura ativa.")
             usage = usage_for(self.company_id)
             if (
                 usage["units"] > target.unit_limit
-                or usage["tables"] > target.table_limit + sub.extra_table_blocks * EXTRA_TABLES
+                or usage["tables"] > target.table_limit + blocks * EXTRA_TABLES
             ):
                 raise ValidationError({"plan": "O novo plano não comporta a capacidade em uso."})
+            terms = {
+                "requested_blocks": blocks,
+                "requested_cents": target.monthly_cents + blocks * EXTRA_CENTS,
+            } if commercial else {}
             change, created = PlanChangeRequest.objects.get_or_create(
                 subscription=sub,
                 resolved_at=None,
-                defaults={"target": target, "actor": self.staff, "reason": data["reason"]},
+                defaults={"target": target, "actor": self.staff, "reason": data["reason"], **terms},
             )
-            if not created and change.target != target:
+            if not created and (change.target != target or commercial and change.requested_blocks != blocks):
                 raise Conflict("Já existe uma alteração de plano em análise.")
             if created:
                 AuditEvent.objects.create(
@@ -536,6 +570,8 @@ class PlatformPlanChangeView(PlatformView):
             row = PlanChangeRequest.objects.select_for_update().filter(pk=identifier).first()
             if not row:
                 raise NotFound()
+            if row.previous_cents is not None and row.resolved_at is None:
+                raise Conflict("O valor no Asaas precisa ser conciliado antes de encerrar a solicitação.")
             if not row.resolved_at:
                 row.resolution, row.resolved_at = data["reason"], timezone.now()
                 row.save(update_fields=["resolution", "resolved_at"])
@@ -545,6 +581,16 @@ class PlatformPlanChangeView(PlatformView):
                     resource_id=str(row.pk),
                     reason=data["reason"],
                 )
+        return Response(status=204)
+
+
+class PlatformPlanApplyView(PlatformView):
+    def post(self, request, identifier):
+        from apps.commerce.payments import apply_plan_change
+
+        data = validated(ReasonInput, request)
+        rate_limit("billing-plan-apply:" + str(request.auth.pk), 10)
+        apply_plan_change(identifier, request.auth, data["reason"])
         return Response(status=204)
 
 
@@ -635,6 +681,10 @@ class PlatformBillingView(PlatformView):
                         "label": "Encerrada" if row.resolved_at else "Em análise",
                         "resolution": row.resolution,
                         "processed_at": row.resolved_at,
+                        "requested_cents": row.requested_cents,
+                        "requested_blocks": row.requested_blocks,
+                        "effective_due": row.effective_due,
+                        "applying": row.previous_cents is not None and row.resolved_at is None,
                     }
                     for row in (change_rows or [])
                 ]

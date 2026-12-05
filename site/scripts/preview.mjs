@@ -4,6 +4,8 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 const root = path.resolve(fileURLToPath(new URL('../dist/', import.meta.url)));
+const port = Number(process.env.TAPSERVE_SITE_PREVIEW_PORT ?? 4321);
+if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error('Invalid local preview port');
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.ttf': 'font/ttf', '.woff2': 'font/woff2', '.xml': 'application/xml', '.txt': 'text/plain' };
 const server = createServer(async (request, response) => {
   const headers = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'DENY', 'Cache-Control': 'no-store' };
@@ -21,4 +23,4 @@ const server = createServer(async (request, response) => {
     response.end(request.method === 'HEAD' ? undefined : body);
   } catch { response.writeHead(400, headers); response.end('Endereço inválido.'); }
 });
-server.listen(4321, '127.0.0.1', () => console.log('TapServe site: http://127.0.0.1:4321'));
+server.listen(port, '127.0.0.1', () => console.log(`TapServe site: http://127.0.0.1:${port}`));

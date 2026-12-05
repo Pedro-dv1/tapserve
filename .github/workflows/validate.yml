@@ -1,0 +1,115 @@
+name: Validate TapServe
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: validate-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: tapserve_lab
+          POSTGRES_USER: tapserve_ci
+          POSTGRES_PASSWORD: synthetic-ci-only
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U tapserve_ci -d tapserve_lab"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DJANGO_SETTINGS_MODULE: config.settings.test
+      TAPSERVE_LOAD_ENV: '0'
+      PYTHONDONTWRITEBYTECODE: '1'
+      POSTGRES_HOST: 127.0.0.1
+      POSTGRES_PORT: '5432'
+      POSTGRES_DB: tapserve_lab
+      POSTGRES_USER: tapserve_ci
+      POSTGRES_PASSWORD: synthetic-ci-only
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Create ephemeral test configuration
+        shell: python
+        run: |
+          import os, secrets, base64
+          with open(os.environ['GITHUB_ENV'], 'a') as config:
+              config.write('DJANGO_SECRET_KEY=' + secrets.token_urlsafe(64) + '\n')
+              config.write('TAPSERVE_TOKEN_KEYS=' + base64.urlsafe_b64encode(secrets.token_bytes(32)).decode() + '\n')
+      - name: Install locked dependencies
+        run: |
+          python -m pip install -r backend/requirements.lock
+          npm ci --prefix frontend
+          npm ci --prefix site
+      - name: Backend quality
+        working-directory: backend
+        run: |
+          python -m pip check
+          python -m ruff check .
+          python -m mypy apps common config
+          python manage.py check
+          python manage.py makemigrations --check --dry-run
+      - name: Current requirements
+        run: python -B scripts/extract_architecture.py
+      - name: PostgreSQL, concurrency and native realtime regression
+        working-directory: backend
+        run: python -m pytest -p no:cacheprovider --junitxml=../junit-backend.xml
+      - name: Frontend regression and production build
+        working-directory: frontend
+        run: |
+          npm test
+          npm run lint
+          npm run typecheck
+          npm run build
+      - name: Site regression and production build
+        working-directory: site
+        run: |
+          npm test
+          npm run lint
+          npm run typecheck
+          npm run build
+      - name: Browser setup
+        working-directory: frontend
+        run: npx --no-install playwright install --with-deps chrome
+      - name: API and browser smoke tests
+        run: |
+          set -euo pipefail
+          python backend/manage.py migrate --noinput
+          PYTHONPATH=backend python -m daphne -b 127.0.0.1 -p 8000 config.asgi:application &
+          api_pid=$!
+          (cd frontend && exec node_modules/.bin/vite --configLoader native --host 127.0.0.1 --strictPort) &
+          app_pid=$!
+          node site/scripts/preview.mjs &
+          site_pid=$!
+          trap 'kill "$site_pid" "$app_pid" "$api_pid" 2>/dev/null || true' EXIT
+          curl --silent --show-error --fail --retry 30 --retry-delay 1 --retry-connrefused http://127.0.0.1:5173/api/v1/health/
+          curl --silent --show-error --fail --retry 10 --retry-delay 1 --retry-connrefused -o /dev/null http://127.0.0.1:4321/
+          npm run test:e2e --prefix frontend
+          npm run test:ui --prefix frontend
+          npm run test:http --prefix site
+          npm run test:browser:local --prefix site
+      - name: Dependency advisories
+        run: |
+          python -m pip_audit -r backend/requirements.lock --no-deps --disable-pip
+          npm audit --package-lock-only --prefix frontend
+          npm audit --package-lock-only --prefix site
+      - name: Save test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: |
+            junit-backend.xml
+            site/test-results/*.json
+          if-no-files-found: ignore

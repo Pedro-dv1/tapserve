@@ -102,6 +102,16 @@ class CanManageStaff(IsActiveStaff):
         return super().has_permission(request, view) and request.auth.allows("MANAGE_STAFF")
 
 
+class IsOperationalStaff(IsAuthenticatedStaff):
+    def has_permission(self, request, view):
+        from apps.billing.entitlements import company_has_financial_access
+
+        if not super().has_permission(request, view):
+            return False
+        unit = request.auth.staff.unit
+        return company_has_financial_access(unit.company_id, unit_id=unit.pk)
+
+
 def require_permission(identity, code: str) -> None:
     from rest_framework.exceptions import PermissionDenied
 

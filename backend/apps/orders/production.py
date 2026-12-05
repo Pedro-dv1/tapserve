@@ -11,7 +11,7 @@ from rest_framework.response import Response
 from apps.catalog.models import ProductionSector
 from apps.catalog.serializers import SectorOutput
 from apps.identity.models import AuditEvent, Staff
-from apps.identity.permissions import MANAGEMENT_ROLES, IsActiveStaff, require_permission
+from apps.identity.permissions import MANAGEMENT_ROLES, IsOperationalStaff, require_permission
 from apps.identity.serializers import StrictSerializer
 from apps.identity.services import rate_limit
 from apps.organizations.models import Unit
@@ -226,7 +226,7 @@ def _transition(identity, identifier, data):
 
 
 class StaffSectorsView(CookieMutationAPIView):
-    permission_classes = [IsActiveStaff]
+    permission_classes = [IsOperationalStaff]
 
     @extend_schema(responses=SectorAssignmentOutput)
     def get(self, request, identifier):
@@ -256,7 +256,7 @@ class StaffSectorsView(CookieMutationAPIView):
 
 
 class SectorOptionsView(CookieMutationAPIView):
-    permission_classes = [IsActiveStaff]
+    permission_classes = [IsOperationalStaff]
 
     @extend_schema(responses=page_serializer(SectorOutput))
     def get(self, request):
@@ -273,7 +273,7 @@ class SectorOptionsView(CookieMutationAPIView):
 
 
 class ProductionItemsView(CookieMutationAPIView):
-    permission_classes = [IsActiveStaff]
+    permission_classes = [IsOperationalStaff]
 
     @extend_schema(parameters=[ProductionQuery], responses=page_serializer(ProductionItemOutput))
     def get(self, request):
@@ -296,7 +296,7 @@ class ProductionItemsView(CookieMutationAPIView):
 
 
 class ItemStatusView(CookieMutationAPIView):
-    permission_classes = [IsActiveStaff]
+    permission_classes = [IsOperationalStaff]
 
     @extend_schema(request=StatusInput, responses=ItemOutput)
     def post(self, request, identifier):

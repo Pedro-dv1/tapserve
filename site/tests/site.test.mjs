@@ -13,6 +13,8 @@ test('the homepage hero and footer omit the retired copy', () => {
   assert.ok(hero);
   assert.ok(footer);
   assert.doesNotMatch(hero, /Acesso NFC|Sem instalar app|Opera\u00e7\u00e3o conectada/);
+  assert.doesNotMatch(hero, /Plaquinha original \+ captura real do TapServe|Feito para servir melhor|Explore a experi.ncia/);
+  assert.match(hero, /Solicitar demonstração/);
   assert.doesNotMatch(homepage, /Aproxime\. Pe\u00e7a\. Acompanhe\. Organize\./);
   assert.doesNotMatch(footer, /Da primeira escolha/);
 });
@@ -76,7 +78,7 @@ test('public pages contain NFC communication and no removed presentation or pric
 
 test('final presentation has the desktop photograph, removed blocks, custom 404 and real-loading fallback', () => {
   const html = path => readFileSync(new URL(`dist/${path}`, root), 'utf8');
-  assert.match(html('index.html'), /class="photo faq-photo"/);
+  assert.match(html('index.html'), /class="photo faq-photo\b/);
   assert.doesNotMatch(html('index.html'), /Demonstração interativa\. Produtos e valores de exemplo/);
   assert.doesNotMatch(html('demonstracao/index.html'), /demo-notice/);
   assert.doesNotMatch(html('funcionalidades/index.html'), /Acesso para cada responsabilidade/);

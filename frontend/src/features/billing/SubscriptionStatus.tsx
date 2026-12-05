@@ -9,6 +9,7 @@ import { dateLabel, money, read, syncSubscription, write } from './api';
 import type { Billing, Page, Payment } from './api';
 import { Field, OwnerFrame } from './OwnerForm';
 import PaymentDetails from './PaymentDetails';
+import PhysicalOrders from './PhysicalOrders';
 import { focusField } from './validation';
 
 export default function SubscriptionStatus() {
@@ -207,7 +208,7 @@ export default function SubscriptionStatus() {
       if (reason) void run('cancel', reason);
       else { setReasonError('Informe o motivo do cancelamento.'); focusField(source, 'reason'); }
     }}>
-      <p>Após a confirmação do Asaas, a renovação e as cobranças em aberto serão canceladas. O acesso segue disponível durante o período pago autorizado.</p>
+      <p>{sub.commercial ? 'O cancelamento interrompe o atendimento por NFC. As plaquinhas já adquiridas ficam com você. Acompanhe a confirmação financeira nesta página.' : 'Após a confirmação do Asaas, a renovação e as cobranças em aberto serão canceladas. O acesso segue disponível durante o período pago autorizado.'}</p>
       <Field label="Motivo do cancelamento" name="reason" required maxLength={300} error={reasonError} onChange={event => {
         if (event.target.value.trim()) setReasonError('');
       }} />
@@ -226,5 +227,6 @@ export default function SubscriptionStatus() {
       <a href={contact.support} target="_blank" rel="noreferrer">Falar com o suporte</a>
       {staff && <button className="saas-secondary" type="button" disabled={busy} onClick={() => { void run('logout'); }}>Sair</button>}
     </nav>
+    {owner && <PhysicalOrders />}
   </OwnerFrame>;
 }

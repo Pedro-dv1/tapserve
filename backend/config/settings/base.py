@@ -56,6 +56,7 @@ INSTALLED_APPS = [
     "apps.catalog",
     "apps.orders",
     "apps.billing",
+    "apps.commerce",
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
@@ -156,10 +157,21 @@ SAAS_PRIVACY_VERSION = env("SAAS_PRIVACY_VERSION", default="")
 GOOGLE_OAUTH_CLIENT_ID = os.environ.get("GOOGLE_OAUTH_CLIENT_ID", "")
 GOOGLE_OAUTH_CLIENT_SECRET = os.environ.get("GOOGLE_OAUTH_CLIENT_SECRET", "")
 ASAAS_ENVIRONMENT = env("ASAAS_ENVIRONMENT", default="sandbox").lower()
-ASAAS_API_URL = env("ASAAS_API_URL", default="https://api-sandbox.asaas.com/v3").rstrip("/")
+ASAAS_API_URL = env(
+    "ASAAS_API_URL",
+    default="https://api.asaas.com/v3" if ASAAS_ENVIRONMENT == "production"
+    else "https://api-sandbox.asaas.com/v3",
+).rstrip("/")
 ASAAS_API_KEY = os.environ.get("ASAAS_API_KEY", "")
 ASAAS_WEBHOOK_TOKEN = os.environ.get("ASAAS_WEBHOOK_TOKEN", "")
 ASAAS_PIX_OFFER_ENABLED = env.bool("ASAAS_PIX_OFFER_ENABLED", default=False)
+ASAAS_CARD_TOKENIZATION_ENABLED = env.bool("ASAAS_CARD_TOKENIZATION_ENABLED", default=False)
+TAPSERVE_PHYSICAL_CHECKOUT_ENABLED = env.bool("TAPSERVE_PHYSICAL_CHECKOUT_ENABLED", default=False)
+MELHOR_ENVIO_ENVIRONMENT = env("MELHOR_ENVIO_ENVIRONMENT", default="sandbox").lower()
+MELHOR_ENVIO_CLIENT_ID = os.environ.get("MELHOR_ENVIO_CLIENT_ID", "")
+MELHOR_ENVIO_CLIENT_SECRET = os.environ.get("MELHOR_ENVIO_CLIENT_SECRET", "")
+MELHOR_ENVIO_REDIRECT_URI = env("MELHOR_ENVIO_REDIRECT_URI", default="")
+MELHOR_ENVIO_CONTACT_EMAIL = env("MELHOR_ENVIO_CONTACT_EMAIL", default="")
 ASAAS_INTERNAL_TEST_CARD_CENTS = env.int("ASAAS_INTERNAL_TEST_CARD_CENTS", default=100)
 ASAAS_INTERNAL_TEST_PIX_CENTS = env.int("ASAAS_INTERNAL_TEST_PIX_CENTS", default=100)
 BILLING_GRACE_DAYS = env.int("BILLING_GRACE_DAYS", default=7)

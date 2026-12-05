@@ -13,7 +13,7 @@ from rest_framework.response import Response
 
 from apps.access.models import DeviceAccess, ServicePoint
 from apps.identity.models import AuditEvent, IdempotencyRecord
-from apps.identity.permissions import MANAGEMENT_ROLES, IsActiveStaff, require_permission
+from apps.identity.permissions import MANAGEMENT_ROLES, IsOperationalStaff, require_permission
 from apps.identity.serializers import StrictSerializer
 from apps.identity.services import rate_limit
 from common.api import CookieMutationAPIView, page_serializer
@@ -221,7 +221,7 @@ def _change_settlement(identity, identifier, data, action, *, receipt_id):
     if action == "REOPEN":
         from apps.billing.entitlements import require_operation
 
-        require_operation(identity.staff.unit.company_id)
+        require_operation(identity.staff.unit.company_id, unit_id=identity.staff.unit_id)
         reopen_session(session, points, data["reason"])
     else:
         if session.status not in OPEN_STATES:
@@ -376,7 +376,7 @@ def reopen_session(session, points, reason):
 
 
 class StaffSessionSettlementView(CookieMutationAPIView):
-    permission_classes = [IsActiveStaff]
+    permission_classes = [IsOperationalStaff]
 
     @extend_schema(responses=SettlementOutput)
     def get(self, request, identifier):
@@ -388,7 +388,7 @@ class StaffSessionSettlementView(CookieMutationAPIView):
 
 
 class ExternalReceiptView(CookieMutationAPIView):
-    permission_classes = [IsActiveStaff]
+    permission_classes = [IsOperationalStaff]
 
     @extend_schema(request=ExternalReceiptInput, responses=SettlementOutput)
     def post(self, request, identifier):
@@ -398,7 +398,7 @@ class ExternalReceiptView(CookieMutationAPIView):
 
 
 class ExternalReceiptReverseView(CookieMutationAPIView):
-    permission_classes = [IsActiveStaff]
+    permission_classes = [IsOperationalStaff]
 
     @extend_schema(request=ReceiptReverseInput, responses=SettlementOutput)
     def post(self, request, identifier, receipt_id):
@@ -412,7 +412,7 @@ class ExternalReceiptReverseView(CookieMutationAPIView):
 
 
 class SessionCloseView(CookieMutationAPIView):
-    permission_classes = [IsActiveStaff]
+    permission_classes = [IsOperationalStaff]
 
     @extend_schema(request=SessionCommand, responses=SettlementOutput)
     def post(self, request, identifier):
@@ -422,7 +422,7 @@ class SessionCloseView(CookieMutationAPIView):
 
 
 class SessionReopenView(CookieMutationAPIView):
-    permission_classes = [IsActiveStaff]
+    permission_classes = [IsOperationalStaff]
 
     @extend_schema(request=SessionReopenInput, responses=SettlementOutput)
     def post(self, request, identifier):
@@ -442,7 +442,7 @@ class CommandResultOutput(serializers.Serializer):
 
 
 class SettlementCommandResultView(CookieMutationAPIView):
-    permission_classes = [IsActiveStaff]
+    permission_classes = [IsOperationalStaff]
 
     @extend_schema(parameters=[CommandResultQuery], responses=CommandResultOutput)
     @transaction.atomic
@@ -483,7 +483,7 @@ class HistoryQuery(StrictSerializer):
 
 
 class PointSessionHistoryView(CookieMutationAPIView):
-    permission_classes = [IsActiveStaff]
+    permission_classes = [IsOperationalStaff]
 
     @extend_schema(parameters=[HistoryQuery], responses=page_serializer(SessionHistoryOutput))
     def get(self, request, identifier):

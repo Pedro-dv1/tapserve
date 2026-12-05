@@ -11,13 +11,23 @@
 venv/
 .local/
 
-# Local documentation, audit reports and deployment/workflow artifacts.
+# Local documentation and audit artifacts.
 /doc/
-/docs/
+/docs/*
+!/docs/INTEGRACOES_TAPSERVE.md
+!/docs/REQUIREMENTS_TRACEABILITY.md
+!/docs/RELEASE/
 /SAAS_BILLING.md
 /SAAS_REDESIGN.md
-/deploy/
-/.github/
+/deploy/*
+!/deploy/README.md
+!/deploy/*.example
+!/deploy/lab_backup.py
+!/deploy/tapserve@.service
+/.github/*
+!/.github/workflows/
+/.github/workflows/*
+!/.github/workflows/validate.yml
 
 # Python bytecode, caches and test coverage.
 __pycache__/

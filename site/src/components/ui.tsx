@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { contact } from '../config/contact';
 import { registrationUrl } from '../config/registration';
@@ -11,8 +11,8 @@ export function Icon({ name, size = 22 }: { name: 'arrow' | 'mail' | 'message' |
   };
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[name]} /></svg>;
 }
-export function LinkButton({ href = '/contato', children = 'Solicitar demonstração', secondary = false }: { href?: string; children?: ReactNode; secondary?: boolean }) {
-  return <a className={`button magnetic${secondary ? ' secondary' : ''}`} href={href}>{children}<Icon name="arrow" size={18} /></a>;
+export function LinkButton({ href = '/contato', children, secondary = false }: { href?: string; children: ReactNode; secondary?: boolean }) {
+  return <a className={`button${secondary ? ' secondary' : ''}`} href={href}>{children}</a>;
 }
 export function ContactButtons({ support = false }: { support?: boolean }) {
   return <div className="contact-buttons"><a className="button" href={support ? contact.support : contact.commercial} target="_blank" rel="noopener noreferrer" aria-label="Enviar mensagem pelo WhatsApp, em aplicativo externo"><Icon name="message" />Enviar mensagem</a><a className="button secondary" href={contact.email} aria-label="Enviar e-mail pelo aplicativo de e-mail"><Icon name="mail" />Enviar e-mail</a></div>;
@@ -36,10 +36,27 @@ export function Tabs({ labels, children, active, change, name }: { labels: strin
 export function Accordion({ items }: { items: { id: string; question: string; answer: string }[] }) {
   return <div className="accordion">{items.map(item => <details id={item.id} key={item.id}><summary>{item.question}<span aria-hidden="true">+</span></summary><p>{item.answer}</p></details>)}</div>;
 }
-export function FinalCTA() { return <section className="final-cta"><div className="wrap"><h2>Seu próximo atendimento<br />pode começar aqui.</h2><p>Conheça o TapServe no contexto do seu estabelecimento.</p><div className="contact-buttons"><LinkButton href={registrationUrl}>Criar conta</LinkButton><LinkButton secondary>Solicitar demonstração</LinkButton></div></div></section>; }
-export function MobileMenu() {
+export function FinalCTA() { return <section className="final-cta"><div className="wrap reveal"><h2>Comece a usar o TapServe.</h2><div className="contact-buttons"><LinkButton href={registrationUrl}>Criar conta</LinkButton><LinkButton secondary>Solicitar demonstração</LinkButton></div></div></section>; }
+export function MobileMenu({ path }: { path: string | undefined }) {
+  const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
-  return <div className="mobile-menu" onKeyDown={event => { if (event.key === 'Escape') { setOpen(false); event.currentTarget.querySelector('button')?.focus(); } }}><button className="icon-button" aria-label={open ? 'Fechar menu' : 'Abrir menu'} aria-expanded={open} aria-controls="mobile-nav" onClick={() => setOpen(value => !value)}><Icon name={open ? 'close' : 'menu'} /></button><nav id="mobile-nav" hidden={!open} aria-label="Navegação mobile">
-    {navLinks.map(([label, href]) => <a key={href} href={href}>{label}</a>)}<a href="/para-quem">Para quem</a><a href="/contato">Contato</a><a href="/suporte">Suporte</a><LinkButton /></nav></div>;
+
+  useEffect(() => {
+    const desktop = window.matchMedia('(min-width: 1024px)');
+    const closeOnDesktop = () => { if (desktop.matches) dialog.current?.close(); };
+    desktop.addEventListener('change', closeOnDesktop);
+    return () => desktop.removeEventListener('change', closeOnDesktop);
+  }, []);
+
+  return <div className="mobile-menu">
+    <button className="icon-button" aria-label="Abrir menu" aria-expanded={open} aria-haspopup="dialog" aria-controls="mobile-nav" onClick={() => { dialog.current?.showModal(); setOpen(true); }}><Icon name="menu" /></button>
+    <dialog className="mobile-menu-panel" id="mobile-nav" ref={dialog} aria-label="Menu" onClose={() => setOpen(false)}>
+      <div className="mobile-menu-top"><a className="brand" href="/" aria-label="TapServe — início"><img src="/assets/brand/B01-logo-wordmark-black.svg" width="180" height="60" alt="TapServe" /></a><button className="icon-button" aria-label="Fechar menu" onClick={() => dialog.current?.close()}><Icon name="close" /></button></div>
+      <nav aria-label="Navegação mobile">
+        {[...navLinks, ['Para quem', '/para-quem'], ['Contato', '/contato'], ['Suporte', '/suporte']].map(([label, href]) => <a key={href} href={href} aria-current={path === href ? 'page' : undefined}>{label}</a>)}
+        <LinkButton>Solicitar demo</LinkButton>
+      </nav>
+    </dialog>
+  </div>;
 }
 export const navLinks = [['Como funciona', '/como-funciona'], ['Funcionalidades', '/funcionalidades'], ['Acesso NFC', '/nfc'], ['Demonstração', '/demonstracao']] as const;

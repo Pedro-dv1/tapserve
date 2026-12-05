@@ -19,7 +19,7 @@ export async function getHealth(signal: AbortSignal): Promise<Health> {
 }
 
 export type Staff = { id: string; name: string; login_code: string; role: string; active: boolean; permissions: string[] };
-export type StaffContext = { staff: Staff; company_name: string; unit_id: string; unit_name: string; auth_strength: 'pin' | 'password'; financial_access: boolean };
+export type StaffContext = { staff: Staff; company_name: string; unit_id: string; unit_name: string; auth_strength: 'pin' | 'password'; financial_access: boolean; operation_access?: boolean };
 export type Role = { id: string; name: string; permissions: string[] };
 export type StaffPage = { count: number; next: string | null; previous: string | null; results: Staff[] };
 
@@ -44,7 +44,7 @@ export function decodeContext(data: unknown): StaffContext {
   const row = record(data);
   if (row.auth_strength !== 'pin' && row.auth_strength !== 'password') throw new Error('Resposta inválida do serviço.');
   if (typeof row.financial_access !== 'boolean') throw new Error('Não foi possível verificar a autorização da assinatura.');
-  return { staff: decodeStaff(row.staff), company_name: text(row.company_name), unit_id: text(row.unit_id), unit_name: text(row.unit_name), auth_strength: row.auth_strength, financial_access: row.financial_access };
+  return { staff: decodeStaff(row.staff), company_name: text(row.company_name), unit_id: text(row.unit_id), unit_name: text(row.unit_name), auth_strength: row.auth_strength, financial_access: row.financial_access, operation_access: row.operation_access !== false };
 }
 export function decodeRoles(data: unknown): Role[] {
   if (!Array.isArray(data)) throw new Error('Resposta inválida do serviço.');

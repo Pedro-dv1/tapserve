@@ -11,7 +11,7 @@ from rest_framework.response import Response
 from apps.access.models import ServicePoint
 from apps.access.views import PublicView
 from apps.identity.models import AuditEvent, IdempotencyRecord
-from apps.identity.permissions import IsActiveStaff, require_permission
+from apps.identity.permissions import IsOperationalStaff, require_permission
 from apps.identity.serializers import StrictSerializer
 from apps.identity.services import rate_limit
 from common.api import CookieMutationAPIView, page_serializer
@@ -120,7 +120,7 @@ def _create_request(device, data):
     if data["kind"] != "CHECK":
         from apps.billing.entitlements import require_operation
 
-        require_operation(point.unit.company_id, lock=False)
+        require_operation(point.unit.company_id, unit_id=point.unit_id, lock=False)
     if data["kind"] == "PACKAGING" and (
         not point.unit.leftover_packaging_enabled or session is None
     ):
@@ -310,7 +310,7 @@ class PublicRequestReceiptView(PublicView):
 
 
 class StaffRequestsView(CookieMutationAPIView):
-    permission_classes = [IsActiveStaff]
+    permission_classes = [IsOperationalStaff]
 
     @extend_schema(responses=page_serializer(RequestOutput))
     def get(self, request):
@@ -334,7 +334,7 @@ class StaffRequestsView(CookieMutationAPIView):
 
 
 class StaffRequestStatusView(CookieMutationAPIView):
-    permission_classes = [IsActiveStaff]
+    permission_classes = [IsOperationalStaff]
 
     @extend_schema(request=StaffRequestCommand, responses=RequestOutput)
     def post(self, request, identifier):

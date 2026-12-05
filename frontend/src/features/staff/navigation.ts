@@ -30,7 +30,7 @@ const ownerNavigation: StaffPage[] = [
 
 export function staffPages(context: StaffContext) {
   const pages = context.staff.role === 'OWNER' ? [...ownerNavigation, ...adminNavigation] : isManagement(context) ? adminNavigation : attendantNavigation;
-  return pages.filter(page => (!page.strong || context.auth_strength === 'password') && page.permissions.every(permission => context.staff.permissions.includes(permission)));
+  return pages.filter(page => (page.group !== 'Expediente' || context.operation_access !== false) && (!page.strong || context.auth_strength === 'password') && page.permissions.every(permission => context.staff.permissions.includes(permission)));
 }
 
 export function staffHome(context: StaffContext) {

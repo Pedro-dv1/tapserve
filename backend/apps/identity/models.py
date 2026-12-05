@@ -81,10 +81,17 @@ class IdempotencyRecord(models.Model):
 
 
 class PlatformOperator(models.Model):
+    class Role(models.TextChoices):
+        ADMIN = "ADMIN", "Administrador"
+        REPRESENTATIVE = "REPRESENTATIVE", "Representante"
+        FINANCE = "FINANCE", "Financeiro"
+        INVENTORY = "INVENTORY", "Estoque e logística"
+
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL, primary_key=True, on_delete=models.PROTECT
     )
     active = models.BooleanField(default=True)
+    role = models.CharField(max_length=14, choices=Role.choices, default=Role.ADMIN)
 
 
 class MfaCredential(models.Model):

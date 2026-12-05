@@ -1,3 +1,4 @@
+from pathlib import Path
 from urllib.parse import urlsplit
 
 from django.core.exceptions import ImproperlyConfigured
@@ -5,12 +6,22 @@ from django.core.exceptions import ImproperlyConfigured
 from .base import *  # noqa: F403
 from .base import (
     ALLOWED_HOSTS,
+    ASAAS_ENVIRONMENT,
     CSRF_TRUSTED_ORIGINS,
     DATABASES,
+    MELHOR_ENVIO_CLIENT_ID,
+    MELHOR_ENVIO_ENVIRONMENT,
     PUBLIC_APP_ORIGIN,
+    TAPSERVE_PHYSICAL_CHECKOUT_ENABLED,
     TAPSERVE_TOKEN_KEYS,
     env,
 )
+
+if TAPSERVE_PHYSICAL_CHECKOUT_ENABLED and (
+    ASAAS_ENVIRONMENT != "production"
+    or (MELHOR_ENVIO_CLIENT_ID and MELHOR_ENVIO_ENVIRONMENT != "production")
+):
+    raise ImproperlyConfigured("Production commercial checkout requires production providers")
 
 if not ALLOWED_HOSTS or any(
     host in {"*", "localhost", "127.0.0.1"} or host.startswith(".") for host in ALLOWED_HOSTS
@@ -38,8 +49,23 @@ if (
         "Production requires independent token keys and an explicit public HTTPS app origin"
     )
 DATABASES["default"]["OPTIONS"]["sslmode"] = "verify-full"
+media_root = env("TAPSERVE_MEDIA_ROOT", default="")
+if media_root and (not Path(media_root).is_absolute() or Path(media_root).parent == Path(media_root)):
+    raise ImproperlyConfigured("Production media requires an absolute, dedicated directory")
 STORAGES = {
-    "default": {
+    "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+}
+if media_root:
+    STORAGES["default"] = {
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+        "OPTIONS": {
+            "location": media_root,
+            "file_permissions_mode": 0o600,
+            "directory_permissions_mode": 0o700,
+        },
+    }
+else:
+    STORAGES["default"] = {
         "BACKEND": "storages.backends.s3.S3Storage",
         "OPTIONS": {
             "bucket_name": env("TAPSERVE_MEDIA_BUCKET"),
@@ -52,9 +78,7 @@ STORAGES = {
                 "ServerSideEncryption": "AES256",
             },
         },
-    },
-    "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
-}
+    }
 DATABASES["default"]["OPTIONS"]["sslrootcert"] = env("POSTGRES_SSL_ROOT_CERT")
 SESSION_COOKIE_NAME = "__Host-tapserve-session"
 CSRF_COOKIE_NAME = "__Host-tapserve-csrf"

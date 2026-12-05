@@ -30,7 +30,7 @@ from .services import authenticate_staff, create_staff, delete_staff, update_sta
 
 
 def context_data(staff: Staff, strong: bool) -> dict:
-    from apps.billing.entitlements import company_has_financial_access
+    from apps.billing.entitlements import company_has_financial_access, operation_restricted
 
     return {
         "staff": StaffOutput(staff).data,
@@ -39,6 +39,7 @@ def context_data(staff: Staff, strong: bool) -> dict:
         "unit_name": staff.unit.name,
         "auth_strength": "password" if strong else "pin",
         "financial_access": company_has_financial_access(staff.unit.company_id),
+        "operation_access": not operation_restricted(staff.unit),
     }
 
 

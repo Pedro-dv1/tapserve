@@ -8,6 +8,7 @@ import type { Billing, Checkout, Plan, PlanList } from './api';
 import { Field, OwnerFrame, PrimaryAction } from './OwnerForm';
 import { monthlyQuote } from './format';
 import { focusField, planRequired, taxInvalid } from './validation';
+import { PhysicalCheckout } from './PhysicalOrders';
 
 const methods = [
   { code: 'CARD', name: 'Cartão de crédito', icon: 'creditCard', help: 'Renovação mensal no cartão. Informe os dados no checkout seguro do Asaas.' },
@@ -122,7 +123,7 @@ export default function Contract() {
         <div className="saas-plan-grid">
           {planList.plans.map(plan => <label key={plan.code} className="saas-plan">
             <span className="saas-plan-top">
-              <strong>{plan.name}</strong>
+              <strong>{plan.name}{plan.featured && <small className="saas-featured">Mais usado</small>}</strong>
               <input type="radio" name="plan" aria-label={plan.name} required aria-invalid={planError ? true : undefined} aria-describedby={planError ? 'plan-error' : undefined} checked={planCode === plan.code} onChange={() => { setPlan(plan.code); setPlanError(''); }} />
             </span>
             <span className="saas-amount"><strong>{money(plan.monthly_cents)}</strong><small>por mês</small></span>
@@ -152,7 +153,10 @@ export default function Contract() {
           <PrimaryAction>Escolher forma de pagamento <Icon name="arrow" size={18} /></PrimaryAction>
         </div>
       </div>
-    </form> : selected && <form className="saas-contract-form" noValidate onSubmit={event => { void checkout(event, selected, planList); }} aria-busy={busy}>
+    </form> : selected && planList.physical_checkout && !selected.internal ? <>
+      <PhysicalCheckout plan={selected.code} blocks={blocks} monthly={monthlyQuote(selected, 'PIX', blocks, planList).total} limit={selected.unit_limit} />
+      <button className="saas-secondary" type="button" onClick={() => changeStep(false)}>Voltar aos planos</button>
+    </> : selected && <form className="saas-contract-form" noValidate onSubmit={event => { void checkout(event, selected, planList); }} aria-busy={busy}>
       <div className="saas-contract-grid">
         <div className="saas-contract-content">
           {planList.sandbox && <p className="saas-notice">Ambiente de homologação do Asaas.</p>}

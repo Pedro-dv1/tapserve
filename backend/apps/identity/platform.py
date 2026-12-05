@@ -1,6 +1,7 @@
 """Separate SaaS provisioning surface; no implicit access to tenant operations."""
 
 import time
+from collections.abc import Sequence
 
 from django.conf import settings
 from django.contrib.auth import authenticate, logout
@@ -63,6 +64,12 @@ class IsPlatformOperator(BasePermission):
 class PlatformView(CookieMutationAPIView):
     authentication_classes = [PlatformAuthentication]
     permission_classes = [IsPlatformOperator]
+    roles: Sequence[str] = ("ADMIN",)
+
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)
+        if isinstance(request.auth, PlatformOperator) and request.auth.role not in self.roles:
+            raise PermissionDenied()
 
 
 class PlatformLoginInput(StrictSerializer):
@@ -72,6 +79,7 @@ class PlatformLoginInput(StrictSerializer):
 
 class PlatformIdentityOutput(serializers.Serializer):
     username = serializers.CharField()
+    role = serializers.CharField()
 
 
 class PlatformLoginView(PlatformView):
@@ -99,12 +107,16 @@ class PlatformLoginView(PlatformView):
 
 
 class PlatformMeView(PlatformView):
+    roles = PlatformOperator.Role.values
+
     @extend_schema(responses=PlatformIdentityOutput)
     def get(self, request):
-        return Response({"username": request.user.username})
+        return Response({"username": request.user.username, "role": request.auth.role})
 
 
 class PlatformLogoutView(PlatformView):
+    roles = PlatformOperator.Role.values
+
     @extend_schema(request=StrictSerializer, responses={204: None})
     def post(self, request):
         data = StrictSerializer(data=request.data)

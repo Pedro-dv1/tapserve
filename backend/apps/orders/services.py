@@ -28,6 +28,8 @@ OPEN_STATES = ("OPEN", "CHECK_REQUESTED", "CLOSING", "REOPENED")
 
 
 def require_device(device, point):
+    from apps.billing.entitlements import operation_restricted
+
     device = DeviceAccess.objects.get(id=device.id)
     if (
         device.point_id != point.id
@@ -37,6 +39,7 @@ def require_device(device, point):
         or not point.active
         or not point.unit.active
         or not point.unit.company.active
+        or operation_restricted(point.unit)
     ):
         raise PermissionDenied()
     return device
@@ -111,7 +114,7 @@ def _submit_order(identity, data, *, manual):
     )
     if previous:
         return previous.response
-    require_operation(unit.company_id)
+    require_operation(unit.company_id, unit_id=unit.pk)
     if manual and "expected_session_id" in data and data["expected_session_id"] != getattr(session, "id", None):
         raise Conflict("A ocupação desta mesa mudou. Confira a mesa antes de enviar outro pedido.")
     # Deterministic product locks before group/option pricing prevent price races and deadlocks.

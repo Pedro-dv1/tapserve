@@ -95,6 +95,14 @@ def queue_notifications():
                 defaults={"scheduled_for": today},
             )
     for payment in Payment.objects.filter(
+        subscription__commercial_contract__isnull=False,
+        due_date=today - timedelta(days=1),
+        status__in=OPEN,
+    ).iterator():
+        BillingNotification.objects.get_or_create(
+            payment=payment, kind="OVERDUE", defaults={"scheduled_for": today},
+        )
+    for payment in Payment.objects.filter(
         status__in=PAID,
         confirmed_at__gte=timezone.now() - timedelta(days=14),
     ).iterator():

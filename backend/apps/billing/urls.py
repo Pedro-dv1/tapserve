@@ -34,5 +34,6 @@ urlpatterns = [
     path(
         "platform/billing/changes/<int:identifier>/close/", views.PlatformPlanChangeView.as_view()
     ),
+    path("platform/billing/changes/<int:identifier>/apply/", views.PlatformPlanApplyView.as_view()),
     path("platform/billing/test/<uuid:identifier>/", views.PlatformTestView.as_view()),
 ]

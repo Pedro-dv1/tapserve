@@ -12,6 +12,7 @@ import { subscriptionStatusPath } from '../../app/routes';
 import '../../design-system/staff.css';
 
 const AdminBilling = lazy(() => import('../billing/AdminBilling'));
+const PhysicalOrders = lazy(() => import('../billing/PhysicalOrders'));
 const StaffManagement = lazy(() => import('./StaffManagement'));
 const PointManagement = lazy(() => import('./PointManagement'));
 const CatalogManagement = lazy(() => import('./CatalogManagement'));
@@ -79,6 +80,7 @@ export default function StaffScreen() {
     {error && <ErrorState message={error} />}
     <Suspense fallback={<LoadingSkeleton variant={loadingVariant} />}>
       {area === 'resumo' || area === 'assinatura' ? <AdminBilling area={area} /> : area === 'orders' ? <StaffOrders context={context} /> : area === 'calls' ? <StaffCalls context={context} /> : area === 'more' ? <section><h1>Mais</h1><nav className="staff-more-links" aria-label="Outras áreas autorizadas">{pages.filter(page => !['/staff/operation', '/staff/orders', '/staff/calls'].includes(page.href)).map(page => <a href={page.href} key={page.href}><Icon name={page.icon} />{page.label}<Icon name="chevron" /></a>)}</nav>{pages.every(page => ['/staff/operation', '/staff/orders', '/staff/calls'].includes(page.href)) && <p>Nenhuma função secundária disponível para seu acesso.</p>}</section> : area === 'operation' ? <Operation context={context} /> : area === 'production' ? <Production /> : area === 'menu' ? <CatalogManagement context={context} /> : area === 'points' ? <PointManagement context={context} /> : area === 'settings' ? <OrderPolicy /> : area === 'staff' ? <StaffManagement context={context} /> : <section><h1>Área indisponível</h1><p>Esta página não está disponível para seu acesso. Selecione uma Área no menu da unidade.</p></section>}
+      {context.staff.role === 'OWNER' && context.auth_strength === 'password' && <PhysicalOrders bar />}
     </Suspense>
   </Layout></OrderAttentionProvider>;
 }

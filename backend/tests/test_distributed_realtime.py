@@ -14,9 +14,12 @@ import pytest
 from autobahn.asyncio.websocket import WebSocketClientFactory, WebSocketClientProtocol
 from channels.db import database_sync_to_async
 from django.db import connection
+from django.test import Client
 
+from apps.identity.models import Role, Staff
+from apps.orders.models import ProductionAssignment
 from tests.test_access import customer
-from tests.test_identity import owner_client, post_with_csrf
+from tests.test_identity import pin_client, post_with_csrf
 from tests.test_orders import payload
 
 
@@ -47,7 +50,19 @@ def test_committed_order_notifies_two_independent_native_asgi_processes(
     point_data, catalog_data, identity_data
 ):
 
-    own, admin = customer(point_data[1]), owner_client(identity_data)
+    own, waiter = customer(point_data[1]), pin_client()
+    unit = identity_data[0]
+    role = Role.objects.get(unit=unit, name="KITCHEN")
+    cook = Staff.objects.create(
+        unit=unit, role=role, name="Kitchen", login_code="cook", pin_hash=identity_data[2].pin_hash
+    )
+    cook.permissions.set(role.suggested_permissions.all())
+    ProductionAssignment.objects.create(staff=cook, sector=catalog_data[2])
+    kitchen = Client(enforce_csrf_checks=True)
+    assert post_with_csrf(
+        kitchen, "/api/v1/staff/login/",
+        {"company": "company-a", "unit": "unit-a", "login_code": "cook", "pin": "123456"},
+    ).status_code == 200
     processes = []
     logs = []
     ports = []
@@ -114,34 +129,49 @@ def test_committed_order_notifies_two_independent_native_asgi_processes(
         async def scenario():
             transports = []
             protocols = []
+
+            async def open_socket(port, browser, path):
+                cookie = "; ".join(
+                    f"{name}={value.value}" for name, value in browser.cookies.items()
+                )
+                factory = WebSocketClientFactory(
+                    f"ws://127.0.0.1:{port}/ws/v1/{path}/",
+                    origin="http://testserver",
+                    headers={"Cookie": cookie},
+                )
+                factory.protocol = ProbeClient
+                transport, protocol = await asyncio.get_running_loop().create_connection(
+                    factory, "127.0.0.1", port
+                )
+                transports.append(transport)
+                protocols.append(protocol)
+                await asyncio.wait_for(protocol.ready, timeout=10)
+                assert (await asyncio.wait_for(protocol.messages.get(), timeout=10))[
+                    "kind"
+                ] == "SNAPSHOT_REQUIRED"
+                return protocol
+
             try:
-                for port, browser, path in ((ports[0], own, "public"), (ports[1], admin, "staff")):
-                    cookie = "; ".join(
-                        f"{name}={value.value}" for name, value in browser.cookies.items()
-                    )
-                    factory = WebSocketClientFactory(
-                        f"ws://127.0.0.1:{port}/ws/v1/{path}/",
-                        origin="http://testserver",
-                        headers={"Cookie": cookie},
-                    )
-                    factory.protocol = ProbeClient
-                    transport, protocol = await asyncio.get_running_loop().create_connection(
-                        factory, "127.0.0.1", port
-                    )
-                    transports.append(transport)
-                    protocols.append(protocol)
-                    await asyncio.wait_for(protocol.ready, timeout=10)
-                    assert (await asyncio.wait_for(protocol.messages.get(), timeout=10))[
-                        "kind"
-                    ] == "SNAPSHOT_REQUIRED"
+                public = await open_socket(ports[0], own, "public")
+                await open_socket(ports[1], waiter, "staff")
+                await open_socket(ports[1], kitchen, "staff")
                 receipt = await database_sync_to_async(post_with_csrf)(
                     own, "/api/v1/public/orders/", payload(catalog_data)
                 )
                 assert receipt.status_code == 201
-                first = await asyncio.wait_for(protocols[0].messages.get(), timeout=10)
-                second = await asyncio.wait_for(protocols[1].messages.get(), timeout=10)
-                assert first == second and first["kind"] == "ORDER_CREATED"
+                first, second, third = await asyncio.gather(*(
+                    asyncio.wait_for(protocol.messages.get(), timeout=10) for protocol in protocols
+                ))
+                assert first == second == third and first["kind"] == "ORDER_CREATED"
                 assert first["event_id"] is not None and "token" not in json.dumps(first)
+                for protocol in protocols:
+                    with pytest.raises(TimeoutError):
+                        await asyncio.wait_for(protocol.messages.get(), timeout=0.25)
+                public.sendClose()
+                assert await asyncio.wait_for(public.messages.get(), timeout=10) is None
+                await open_socket(ports[1], own, "public")
+                current = await database_sync_to_async(own.get)("/api/v1/public/orders/")
+                assert current.json()["results"][0]["id"] == receipt.json()["batch"]["id"]
             finally:
                 for protocol in protocols:
                     protocol.sendClose()

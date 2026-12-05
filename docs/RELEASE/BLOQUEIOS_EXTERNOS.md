@@ -1,0 +1,11 @@
+# Dependências de ambiente e do proprietário
+
+| Dependência | O que falta | Destino e procedimento |
+| --- | --- | --- |
+| CI GitHub e navegador Chromium | Runner apto a abrir processos do Vite e do Chrome e executar workflow a partir de uma revisão identificada. No Windows desta sessão, a criação de subprocessos com pipe retorna `EPERM`. O MCP permite navegação e snapshot, mas a política de aprovação bloqueia script e resize. | Rodar `.github/workflows/validate.yml` na revisão do release. Conferir builds, PostgreSQL, E2E e a matriz de 112 combinações. Investigar falhas de CI antes do piloto. |
+| Hospedagem | Host Linux, domínio e acesso administrativo autorizado, PostgreSQL privado, certificados e destino de backup. | Definir credenciais fora do Git. Seguir [guia de implantação](../../deploy/README.md), validar staging, testar o proxy, mídia, recuperação e disparo de alertas. |
+| Asaas Sandbox | Conta Sandbox, chave API, token próprio de webhook e identificação fiscal de teste. Elegibilidade de Pix Automático e revisão de cartão quando habilitados. | Configurar `ASAAS_*` no backend e worker. Validar cobrança física, recorrência após ativação, autorização, estorno e reconciliação conforme [integrações](../INTEGRACOES_TAPSERVE.md). |
+| Melhor Envio Sandbox | Conta expedidora, app OAuth, credenciais, callback do ambiente e endereço de expedição. | Configurar `MELHOR_ENVIO_*` no backend e worker. Autorizar conta Sandbox e confirmar cotação, renovação, eventos de rastreio e ativação por entrega. |
+| SMTP e Google | Conta SMTP transacional para ativação, recuperação e avisos. Cliente Google OAuth somente se o piloto utilizar Google. | Injetar `EMAIL_*` e `GOOGLE_OAUTH_*` conforme [configurações](CONFIGURACOES_NECESSARIAS.md); testar contas próprias em staging. |
+| Restaurante e NFC | Operador responsável, janela de piloto, tags NDEF, celular Android disponível e iPhone se usado pelo restaurante. | Executar gravação e leitura, vínculo, revogação e reutilização da mesa conforme [checklist](CHECKLIST_PILOTO.md). |
+| Publicação e privacidade | Identidade real do fornecedor, responsáveis, contratos, retenção, oferta, direitos sobre materiais e decisão expressa de publicar. | Revisar minutas de `docs/site/legal/` e registrar a evidência em `docs/site/RELEASE_APPROVALS.json`. Manter a prévia fechada durante a revisão. |

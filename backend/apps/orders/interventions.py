@@ -17,7 +17,7 @@ from apps.catalog.serializers import PublicProductOutput
 from apps.catalog.services import quote
 from apps.catalog.views import product_detail
 from apps.identity.models import AuditEvent
-from apps.identity.permissions import IsActiveStaff, require_permission
+from apps.identity.permissions import IsOperationalStaff, require_permission
 from apps.identity.serializers import StrictSerializer
 from apps.identity.services import rate_limit
 from apps.organizations.models import Unit
@@ -228,7 +228,7 @@ class PublicItemCancelView(PublicView):
 
 
 class StaffItemView(CookieMutationAPIView):
-    permission_classes = [IsActiveStaff]
+    permission_classes = [IsOperationalStaff]
 
     @extend_schema(request=StaffItemEditInput, responses=ItemOutput)
     def patch(self, request, identifier):
@@ -238,7 +238,7 @@ class StaffItemView(CookieMutationAPIView):
 
 
 class StaffItemCancelView(CookieMutationAPIView):
-    permission_classes = [IsActiveStaff]
+    permission_classes = [IsOperationalStaff]
 
     @extend_schema(request=StaffItemCancelInput, responses=ItemOutput)
     def post(self, request, identifier):
@@ -250,7 +250,7 @@ class StaffItemCancelView(CookieMutationAPIView):
 
 
 class StaffProductChoicesView(CookieMutationAPIView):
-    permission_classes = [IsActiveStaff]
+    permission_classes = [IsOperationalStaff]
 
     @extend_schema(responses=PublicProductOutput)
     def get(self, request, identifier):
@@ -340,7 +340,7 @@ def set_policy(identity, data):
 
 
 class OrderPolicyView(CookieMutationAPIView):
-    permission_classes = [IsActiveStaff]
+    permission_classes = [IsOperationalStaff]
 
     @extend_schema(responses=OrderPolicyOutput)
     def get(self, request):

@@ -25,6 +25,10 @@ def lock_managed_company(company_id):
 def subscription_allows_access(sub: Subscription | None) -> bool:
     from .reconcile import billing_today
 
+    if sub and hasattr(sub, "commercial_contract"):
+        from apps.commerce.services import can_prepare
+
+        return can_prepare(sub.company_id)
     return bool(
         sub
         and sub.paid_until
@@ -33,21 +37,44 @@ def subscription_allows_access(sub: Subscription | None) -> bool:
     )
 
 
-def company_has_financial_access(company_id):
-    sub = Subscription.objects.filter(company_id=company_id).first()
+def commercial_operation_allowed(sub, unit_id):
+    from apps.commerce.services import unit_active
+
+    return bool(
+        not sub.cancel_requested_at
+        and not sub.provider_canceled_at
+        and not sub.provider_inactive
+        and sub.status in ("TRIAL_ACTIVE", "ACTIVE", "PAST_DUE")
+        and sub.external_id
+        and unit_id
+        and unit_active(unit_id)
+    )
+
+
+def company_has_financial_access(company_id, *, unit_id=None):
+    sub = Subscription.objects.select_related("commercial_contract").filter(
+        company_id=company_id
+    ).first()
     if sub is not None:
+        if unit_id is not None and hasattr(sub, "commercial_contract"):
+            return commercial_operation_allowed(sub, unit_id) and subscription_allows_access(sub)
         return subscription_allows_access(sub)
     # Manually provisioned companies without self-service billing retain their access.
     return not OnboardingProgress.objects.filter(company_id=company_id).exists()
 
 
-def require_operation(company_id, *, lock=True):
+def require_operation(company_id, *, unit_id=None, lock=True):
     managed = (
         lock_managed_company(company_id)
         if lock
         else OnboardingProgress.objects.filter(company_id=company_id).exists()
     )
-    if not company_has_financial_access(company_id) or (
+    sub = Subscription.objects.filter(company_id=company_id).first()
+    if sub and hasattr(sub, "commercial_contract"):
+        if not commercial_operation_allowed(sub, unit_id):
+            raise PermissionDenied("Operação indisponível.")
+        return
+    if not (subscription_allows_access(sub) if sub else not managed) or (
         managed
         and not OnboardingProgress.objects.filter(
             company_id=company_id, completed_at__isnull=False
@@ -63,6 +90,13 @@ def usage_for(company_id):
     }
 
 
+def operation_restricted(unit):
+    sub = Subscription.objects.filter(
+        company_id=unit.company_id, commercial_contract__isnull=False
+    ).first()
+    return sub is not None and not commercial_operation_allowed(sub, unit.pk)
+
+
 def require_capacity(company_id, resource):
     if not lock_managed_company(company_id):
         return
@@ -73,6 +107,15 @@ def require_capacity(company_id, resource):
         "units": sub.plan.unit_limit,
         "tables": sub.plan.table_limit + sub.extra_table_blocks * EXTRA_TABLES,
     }
+    if hasattr(sub, "commercial_contract"):
+        pending = sub.planchangerequest_set.select_related("target").filter(
+            previous_cents__isnull=False, resolved_at__isnull=True,
+        ).first()
+        if pending and pending.requested_blocks is not None:
+            limits["units"] = min(limits["units"], pending.target.unit_limit)
+            limits["tables"] = min(
+                limits["tables"], pending.target.table_limit + pending.requested_blocks * EXTRA_TABLES,
+            )
     if resource and usage_for(company_id)[resource] >= limits[resource]:
         raise ValidationError("Limite contratado atingido.")
 

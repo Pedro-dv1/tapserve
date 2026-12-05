@@ -55,6 +55,7 @@ def provider_cents(value):
 
 def refresh_state(sub, *, verified=False):
     today = billing_today()
+    contract = getattr(sub, "commercial_contract", None)
     payments = sub.payments.order_by("due_date", "pk")
     paid = list(
         payments.filter(status__in=PAID, due_date__lte=today).values_list("due_date", flat=True)
@@ -69,7 +70,9 @@ def refresh_state(sub, *, verified=False):
     ).exists()
     next_collection = payments.filter(status__in=OPEN).values_list("due_date", flat=True).first()
     previous = sub.status
-    if sub.provider_canceled_at:
+    if contract and sub.provider_canceled_at:
+        state = "CANCELED"
+    elif sub.provider_canceled_at:
         state = (
             "CANCEL_SCHEDULED"
             if paid_until and today < paid_until and not compromised
@@ -77,21 +80,34 @@ def refresh_state(sub, *, verified=False):
         )
     elif compromised and verified:
         state = "SUSPENDED"
+    elif contract and sub.external_id and not paid_until and contract.first_due:
+        if previous == "SUSPENDED" or (
+            verified and (sub.provider_inactive or oldest and today > oldest + timedelta(days=7))
+        ):
+            state = "SUSPENDED"
+        elif today > contract.first_due:
+            state = "PAST_DUE"
+        else:
+            state = "TRIAL_ACTIVE"
     elif not paid_until:
         state = "SUSPENDED" if previous == "SUSPENDED" else "PENDING_PAYMENT"
-    elif oldest and today > oldest + timedelta(days=grace_days()) and verified:
+    elif oldest and today > oldest + timedelta(days=7 if contract else grace_days()) and verified:
         state = "SUSPENDED"
     elif oldest and today > oldest:
         state = "SUSPENDED" if previous == "SUSPENDED" else "PAST_DUE"
     elif today < paid_until:
         state = "CANCEL_SCHEDULED" if sub.cancel_requested_at else "ACTIVE"
-    elif verified and (sub.provider_inactive or today > paid_until + timedelta(days=grace_days())):
+    elif verified and (
+        sub.provider_inactive or (not contract and today > paid_until + timedelta(days=grace_days()))
+    ):
         state = "SUSPENDED"
     else:
         state = "SUSPENDED" if previous == "SUSPENDED" else "PAST_DUE"
     if sub.plan.internal_test and not asaas.configured():
         state = "SUSPENDED"
-    sub.paid_until, sub.next_due_date, sub.status = paid_until, next_collection or paid_until, state
+    sub.paid_until, sub.next_due_date, sub.status = (
+        paid_until, next_collection or paid_until or (contract.first_due if contract else None), state,
+    )
     sub.save(update_fields=["paid_until", "next_due_date", "status"])
     if state != previous:
         unit_id = (
@@ -174,6 +190,9 @@ def persist_payment(sub, raw, *, update_state=True, observed_since=None):
     with transaction.atomic():
         Company.objects.select_for_update().get(pk=sub.company_id)
         sub.refresh_from_db()
+        contract = getattr(sub, "commercial_contract", None)
+        if contract and (not contract.first_due or due_date < contract.first_due):
+            raise Unmatched("payment_precedes_activation_schedule")
         expected_type = "CREDIT_CARD" if sub.method == "CARD" else "PIX"
         if (
             raw.get("subscription") != sub.external_id
@@ -186,11 +205,18 @@ def persist_payment(sub, raw, *, update_state=True, observed_since=None):
         prior = Payment.objects.filter(external_id=external_id).first()
         if prior and prior.subscription_id != sub.pk:
             raise Unmatched("payment_subscription_conflict")
+        expected_cents = sub.monthly_cents
+        if contract:
+            revision = sub.planchangerequest_set.filter(
+                resolved_at__isnull=False, effective_due__gt=due_date, previous_cents__isnull=False,
+            ).order_by("effective_due", "pk").values_list("previous_cents", flat=True).first()
+            if revision is not None:
+                expected_cents = revision
         status = (
             "DELETED"
             if raw.get("deleted") is True or sub.provider_canceled_at and provider_status in OPEN
             else "AMOUNT_MISMATCH"
-            if cents != sub.monthly_cents
+            if cents != expected_cents
             else provider_status
         )
         # Preserve a write that landed during this read, while retaining confirmed advances.
@@ -281,3 +307,7 @@ def reconcile_subscription(sub):
         for raw in payments:
             persist_payment(sub, raw, update_state=False, observed_since=observed_since)
         refresh_state(sub, verified=True)
+    if getattr(sub, "commercial_contract", None):
+        from apps.commerce.payments import reconcile_authorizations
+
+        reconcile_authorizations(sub)

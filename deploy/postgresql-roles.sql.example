@@ -1,0 +1,23 @@
+-- Review database/schema names before running as a database administrator.
+-- This is a provisioning example, not a migration and not executed by the application.
+-- Supply passwords interactively with \password or through the secret manager.
+CREATE ROLE tapserve_owner NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE;
+CREATE ROLE tapserve_migrator LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE;
+CREATE ROLE tapserve_runtime LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE;
+GRANT tapserve_owner TO tapserve_migrator;
+-- Create the dedicated database separately, owned by tapserve_owner.
+-- Connect to that database, set its chosen schema ownership to tapserve_owner,
+-- and make new migrator connections select the owner role automatically.
+ALTER ROLE tapserve_migrator IN DATABASE tapserve SET role TO 'tapserve_owner';
+REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+GRANT CONNECT ON DATABASE tapserve TO tapserve_runtime;
+GRANT USAGE ON SCHEMA public TO tapserve_runtime;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO tapserve_runtime;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO tapserve_runtime;
+ALTER DEFAULT PRIVILEGES FOR ROLE tapserve_owner IN SCHEMA public
+    GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO tapserve_runtime;
+ALTER DEFAULT PRIVILEGES FOR ROLE tapserve_owner IN SCHEMA public
+    GRANT USAGE, SELECT ON SEQUENCES TO tapserve_runtime;
+-- Append-only triggers still reject UPDATE/DELETE of immutable audit/receipt history.
+-- The runtime role must never own those tables/functions or be a member of tapserve_owner.
+-- LISTEN/NOTIFY uses the same private DB; no Redis is required.

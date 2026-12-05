@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { writeFile, mkdir } from 'node:fs/promises';
 import { routes } from '../src/data/routes.ts';
 
-const base = 'http://127.0.0.1:4321';
+const port = Number(process.env.TAPSERVE_SITE_PREVIEW_PORT ?? 4321);
+if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error('Invalid local preview port');
+const base = `http://127.0.0.1:${port}`;
 const results = [];
 for (const route of routes) {
   const response = await fetch(base + route.path);

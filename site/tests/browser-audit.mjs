@@ -24,6 +24,17 @@ export async function auditPages(page, { base, output, paths, width }) {
       check(broken.length === 0, `${path}: missing images ${broken}`);
       const header = await page.locator('.header-inner').evaluate(element => [...element.children].filter(child => child.getBoundingClientRect().width > 0).map(child => { const r = child.getBoundingClientRect(); return { left: r.left, right: r.right }; }));
       check(header.every((item, index) => index === 0 || item.left >= header[index - 1].right - 1), `${width}px: header overlaps`);
+      check(await page.locator('.header-cta').isVisible() === (width >= 1024), `${width}px ${path}: demo request hidden beside the mobile menu`);
+      const tabsCentered = await page.locator('.tabs').evaluateAll(groups => groups.every(group => {
+        const bounds = group.getBoundingClientRect();
+        const first = group.firstElementChild.getBoundingClientRect(), last = group.lastElementChild.getBoundingClientRect();
+        return Math.abs(first.left + last.right - bounds.left - bounds.right) < 2;
+      }));
+      check(tabsCentered, `${width}px ${path}: centered tabs`);
+      for (const pair of await page.locator(':is(.contact-buttons, .row, .section-action):has(> .button + .button)').all()) {
+        const [first, second] = await pair.locator(':scope > .button').evaluateAll(buttons => buttons.map(button => button.getBoundingClientRect().width));
+        check(Math.abs(first - second) < 1, `${width}px ${path}: equal button widths`);
+      }
       for (const phone of await page.locator('.phone-preview').all()) {
         const ratio = await phone.evaluate(element => element.offsetWidth / element.offsetHeight);
         check(ratio > .44 && ratio < .53, `${width}px ${path}: phone ratio ${ratio}`);
@@ -31,6 +42,9 @@ export async function auditPages(page, { base, output, paths, width }) {
         check(Math.abs(imageRatio - 390 / 844) < .003, `${path}: stretched screen`);
       }
       if (path === '/') {
+        for (const section of ['.hero', '.final-cta']) {
+          check(await page.locator(section).getByRole('link', { name: 'Solicitar demonstração', exact: true }).isVisible(), `${width}px: demo request in ${section}`);
+        }
         const nfc = page.locator('#primeiro-toque');
         check(await nfc.locator('img').count() === 1 && await nfc.locator('button').count() === 0, 'NFC section must contain one original plaque');
         check(await page.locator('.faq-photo').isVisible() === (width >= 1024), 'FAQ photograph only on the desktop two-column layout');
@@ -62,6 +76,7 @@ export async function auditPages(page, { base, output, paths, width }) {
         check(await page.locator('.page-intro h1').evaluate(element => getComputedStyle(element).textAlign) === 'center', `${path}: title text alignment`);
         const buttons = await page.locator('.contact-buttons > a').evaluateAll(elements => elements.map(element => element.getBoundingClientRect().width));
         check(buttons.length === 2 && Math.abs(buttons[0] - buttons[1]) < 1, `${path}: contact button widths`);
+        check(await page.locator('.contact-buttons > a > svg').count() === 2, `${path}: contact button icons`);
       }
       if (['/', '/contato', '/nfc', '/demonstracao', '/duvidas', '/funcionalidades', '/inexistente/rota'].includes(path)) {
         await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
@@ -86,6 +101,8 @@ export async function auditInteractions(page, { base, output }) {
     await page.goto(base + '/demonstracao');
     await page.locator('iframe').evaluate(element => element.scrollIntoView({ block: 'center', behavior: 'instant' }));
     const frame = page.frameLocator('iframe');
+    await frame.getByRole('button', { name: 'Cardápio', exact: true }).waitFor();
+    check(await frame.locator('.demo-controls').count() === 0, 'Removed demo banner and restart control');
     await frame.getByRole('button', { name: 'Carrinho', exact: true }).click();
     check(await frame.getByText('Seu carrinho está vazio', { exact: true }).isVisible(), 'Empty cart');
     await frame.getByRole('button', { name: 'Ver cardápio', exact: true }).click();
@@ -132,10 +149,10 @@ export async function auditInteractions(page, { base, output }) {
     await frame.getByRole('button', { name: 'Pedir a conta', exact: true }).click();
     await frame.getByRole('dialog').filter({ hasText: 'Conta solicitada' }).waitFor();
     await frame.getByRole('button', { name: 'Entendido', exact: true }).click();
-    await frame.getByRole('button', { name: 'Reiniciar demonstração', exact: true }).click();
+    await page.reload();
     await page.locator('iframe').evaluate(element => element.scrollIntoView({ block: 'center', behavior: 'instant' }));
     await frame.getByRole('button', { name: 'Carrinho', exact: true }).click();
-    check(await frame.getByText('Seu carrinho está vazio', { exact: true }).isVisible(), 'Demo reset');
+    check(await frame.getByText('Seu carrinho está vazio', { exact: true }).isVisible(), 'Demo reload starts a new session');
     await page.goto(base + '/');
     await page.getByRole('tab', { name: 'Cliente', exact: true }).focus(); await page.keyboard.press('ArrowRight');
     check(await page.getByRole('tab', { name: 'Equipe', exact: true }).getAttribute('aria-selected') === 'true', 'Keyboard tabs');
@@ -143,10 +160,16 @@ export async function auditInteractions(page, { base, output }) {
     check(await page.locator('details').first().getAttribute('open') !== null, 'Keyboard accordion');
     await page.setViewportSize({ width: 390, height: 844 });
     await page.getByRole('button', { name: 'Abrir menu', exact: true }).click();
-    check(await page.getByRole('navigation', { name: 'Navegação mobile' }).isVisible(), 'Mobile menu');
-    await page.getByRole('navigation', { name: 'Navegação mobile' }).getByRole('link').first().focus();
+    const mobileMenu = page.getByRole('dialog', { name: 'Menu', exact: true });
+    check(await mobileMenu.getByRole('link', { name: 'Solicitar demo', exact: true }).isVisible(), 'Demo request inside the mobile menu');
+    const menuBounds = await mobileMenu.boundingBox();
+    check(menuBounds.x === 0 && menuBounds.y === 0 && menuBounds.width === 390 && menuBounds.height === 844, 'Mobile menu covers the viewport');
+    await mobileMenu.getByRole('link').first().focus();
     await page.keyboard.press('Escape');
     check(await page.getByRole('button', { name: 'Abrir menu', exact: true }).evaluate(element => element === document.activeElement), 'Mobile focus restoration');
+    await page.getByRole('button', { name: 'Abrir menu', exact: true }).click();
+    await mobileMenu.getByRole('link', { name: 'Solicitar demo', exact: true }).click();
+    await page.waitForURL(base + '/contato');
     await page.goto(base + '/duvidas');
     await page.getByLabel('O que você quer saber?').fill('missing-123');
     check(await page.getByText('Nenhuma dúvida encontrada.', { exact: true }).isVisible(), 'FAQ empty search');
@@ -159,6 +182,6 @@ export async function auditInteractions(page, { base, output }) {
     check(await page.evaluate(() => document.cookie === '' && localStorage.length === 0 && sessionStorage.length === 0), 'No storage or cookies');
     check(requests.every(request => request.method === 'GET' && new URL(request.url).origin === base && !new URL(request.url).pathname.startsWith('/api/')), 'Demo made a real API request');
     check(errors.length === 0, errors.join('\n'));
-    return { checks: ['categories', 'required options', 'quantity', 'edit/remove', 'exact money totals', 'local order and status', 'service modal', 'bill feedback', 'reset', 'keyboard tabs/FAQ/menu', 'motion preference', 'zero operational requests/storage'], requests: requests.length, errors };
+    return { checks: ['categories', 'required options', 'quantity', 'edit/remove', 'exact money totals', 'local order and status', 'service modal', 'bill feedback', 'reload', 'keyboard tabs/FAQ/menu', 'motion preference', 'zero operational requests/storage'], requests: requests.length, errors };
   } finally { page.removeListener('console', consoleError); page.removeListener('request', request); }
 }

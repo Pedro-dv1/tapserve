@@ -14,13 +14,14 @@ export type GoogleConfig = { available: boolean; can_link: boolean; linked: bool
 export const money = (cents: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(cents / 100);
 export const dateLabel = (value: string | null) => value ? value.slice(0, 10).split('-').reverse().join('/') : '—';
 
-export type Plan = { code: string; name: string; monthly_cents: number; unit_limit: number; table_limit: number; internal: boolean; card_cents: number; pix_cents: number };
-export type PlanList = { plans: Plan[]; pix_offer: boolean; extra_cents: number; extra_tables: number; max_extra_blocks: number; checkout_available: boolean; grace_days: number; sandbox: boolean };
+export type Plan = { code: string; name: string; monthly_cents: number; unit_limit: number; table_limit: number; internal: boolean; featured?: boolean; card_cents: number; pix_cents: number };
+export type PlanList = { plans: Plan[]; pix_offer: boolean; extra_cents: number; extra_tables: number; max_extra_blocks: number; checkout_available: boolean; grace_days: number; sandbox: boolean; physical_checkout?: boolean };
 export type Checkout = { status: string; label: string; url: string | null; retryable: boolean };
 export type Subscription = {
   plan: Plan; method: string; method_label: string; status: string; label: string;
   monthly_cents: number; next_due_date: string | null; paid_until: string | null; extra_blocks: number;
   table_limit: number; authorization: string | null; can_cancel: boolean; checkout: Checkout | null;
+  commercial?: boolean;
 };
 export type Onboarding = {
   name: string; unit_name: string; city: string; state: string; tables: number; mode: string;

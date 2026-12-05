@@ -100,6 +100,7 @@ class ContextOutput(serializers.Serializer):
     unit_name = serializers.CharField()
     auth_strength = serializers.ChoiceField(choices=["pin", "password"])
     financial_access = serializers.BooleanField()
+    operation_access = serializers.BooleanField()
 
 
 class RoleOutput(serializers.ModelSerializer):

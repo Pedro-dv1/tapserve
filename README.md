@@ -308,4 +308,4 @@ tapserve/
 
 Este guia cobre **desenvolvimento local**. O comando `scripts/dev.py` utiliza o perfil `config.settings.dev`.
 
-O perfil `config.settings.prod` possui requisitos próprios, incluindo HTTPS, hosts e origens explícitos, conexão PostgreSQL com verificação de certificado e armazenamento privado de mídia em S3. A publicação exige configurar esses recursos; executar o build do frontend, sozinho, não configura uma implantação de produção.
+O perfil `config.settings.prod` exige HTTPS, hosts e origens explícitos, PostgreSQL com verificação de certificado e mídia privada. A topologia inicial usa armazenamento persistente do próprio host e conserva a opção de armazenamento de objetos existente. Veja o [guia de implantação](deploy/README.md) e o [estado do release](docs/RELEASE/ESTADO_DO_PROJETO.md).

@@ -111,6 +111,7 @@ from common.api import CsrfView, HealthView, not_found, server_error
 
 urlpatterns = [
     path("api/v1/", include("apps.billing.urls")),
+    path("api/v1/", include("apps.commerce.urls")),
     path("api/v1/staff/manual-order-receipts/<uuid:key>/", ManualOrderReceiptView.as_view()),
     path(
         "api/v1/admin/service-points/<uuid:identifier>/nfc-authorize/", NfcAuthorizeView.as_view()

@@ -58,7 +58,7 @@ def test_production_examples_preserve_transport_and_token_log_boundaries():
     service = (ROOT / "deploy/tapserve@.service").read_text(encoding="utf-8")
     policy = json.loads((ROOT / "deploy/s3-policy.json.example").read_text(encoding="utf-8"))
     assert "proxy_ssl_verify on;" in proxy
-    assert "connect-src 'self' wss://tapserve.example;" in proxy
+    assert "connect-src 'self' wss://tapserve.example https://accounts.google.com/gsi/;" in proxy
     assert "proxy_pass https://tapserve_asgi;" in proxy
     assert "X-TapServe-Client-IP $remote_addr" in proxy
     assert "proxy_next_upstream off;" in proxy

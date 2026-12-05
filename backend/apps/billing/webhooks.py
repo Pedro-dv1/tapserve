@@ -51,7 +51,7 @@ CHECKOUT_EVENTS = {"CHECKOUT_CREATED", "CHECKOUT_PAID", "CHECKOUT_CANCELED", "CH
 PROJECT = {
     "checkout": {"id", "status", "externalReference"},
     "subscription": {"id", "status", "externalReference", "customer", "deleted"},
-    "payment": {"id", "subscription", "checkoutSession"},
+    "payment": {"id", "subscription", "checkoutSession", "externalReference"},
     "authorization": {"id", "subscriptionId", "customerId", "status"},
     "paymentInstruction": {"id", "paymentId", "status"},
     "eligibility": {"status"},
@@ -158,6 +158,10 @@ def attempt_by_reference(reference):
 
 
 def process_checkout(event_type, raw):
+    from apps.commerce.payments import provider_checkout
+
+    if provider_checkout(event_type, raw):
+        return
     external_id = asaas.resource(raw.get("id"))
     attempt = (
         CheckoutSession.objects.select_related("subscription")
@@ -201,6 +205,11 @@ def process_subscription(event_type, raw):
     if not sub and attempt and attempt.method != "CARD":
         sub = attempt.subscription
     if not sub:
+        from apps.commerce.payments import SUB_PREFIX
+
+        if (raw.get("externalReference") or "").startswith(SUB_PREFIX):
+            # The worker verifies the provider resource before attaching the new contract.
+            return
         raise Unmatched("subscription_not_linked")
     with transaction.atomic():
         Company.objects.select_for_update().get(pk=sub.company_id)
@@ -250,6 +259,10 @@ def process_payment(event_type, raw):
         raise
     if current.get("id") != external_id:
         raise Unmatched("payment_id_conflict")
+    from apps.commerce.payments import provider_payment
+
+    if provider_payment(current, observed_since=observed_since):
+        return
     subscription_id = asaas.resource(current.get("subscription"))
     sub = Subscription.objects.filter(external_id=subscription_id).first()
     if not sub:
@@ -360,10 +373,17 @@ def process_event(event_id):
                 elif name.startswith(PIX_PREFIX):
                     process_pix(name, payload)
                 elif name.startswith("PAYMENT_"):
+                    from apps.commerce.models import PhysicalOrder
+                    from apps.commerce.payments import ORDER_PREFIX
+
                     payment = payload.get("payment", {})
                     if (
                         payment.get("subscription")
                         or payment.get("checkoutSession")
+                        or (payment.get("externalReference") or "").startswith(ORDER_PREFIX)
+                        or PhysicalOrder.objects.filter(payment_id=payment.get("id")).exclude(
+                            payment_id=None
+                        ).exists()
                         or (
                             payment.get("id")
                             and Payment.objects.filter(external_id=payment["id"]).exists()

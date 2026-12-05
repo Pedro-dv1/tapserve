@@ -62,6 +62,7 @@ class DeviceAccess(models.Model):
     point = models.ForeignKey(
         ServicePoint, on_delete=models.PROTECT, related_name="device_accesses"
     )
+    tag = models.ForeignKey("commerce.Tag", null=True, on_delete=models.PROTECT)
     token_digest = models.CharField(max_length=64, unique=True)
     # Encrypted recovery for an idempotent exchange bound to a server-side browser nonce.
     token_ciphertext = models.BinaryField()

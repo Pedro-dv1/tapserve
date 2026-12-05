@@ -5,6 +5,7 @@ import { subscriptionStatusPath } from '../../app/routes';
 import { dateLabel, money, read, syncSubscription, write } from './api';
 import type { Billing } from './api';
 import GoogleLink from './GoogleLink';
+import PhysicalOrders from './PhysicalOrders';
 import './saas.css';
 
 const checks = [
@@ -76,6 +77,7 @@ export default function AdminBilling({ area }: { area: 'resumo' | 'assinatura' }
     {error && <ErrorState message={error} retry={() => { setError(''); setAttempt(value => value + 1); }} />}
     {notice && <p role="status" className="saas-notice">{notice}</p>}
     {area === 'resumo' && <GoogleLink />}
+    {area === 'assinatura' && <PhysicalOrders admin />}
     {!billing && !error && <LoadingSkeleton variant="staff" />}
     {billing && !sub && <div className="saas-card"><h2>Assinatura</h2>{onboarding ? <><p>Escolha um plano para ativar sua assinatura.</p><a href="/contratar">Comparar planos</a></> : <p>Esta empresa não tem uma assinatura self-service.</p>}</div>}
     {sub && <div className="saas-card">
@@ -96,7 +98,8 @@ export default function AdminBilling({ area }: { area: 'resumo' | 'assinatura' }
       </div>
       {changePlan && <form className="saas-inline-form" onSubmit={event => { void save('/billing/plan-changes/', fields(event), 'Solicitação enviada para análise. Sua assinatura continua no plano atual até a confirmação.'); }}>
         <p>A equipe verificará as cobranças existentes e, se necessário, pedirá uma nova autorização de pagamento.</p>
-        <label>Novo plano<select name="plan" required value={planTarget} onChange={event => setPlanTarget(event.target.value)}><option value="">Escolha um plano</option>{sub.plan.code !== 'ESSENTIAL' && <option value="ESSENTIAL">Essencial</option>}{sub.plan.code !== 'PRO' && <option value="PRO">Pro</option>}</select></label>
+        <label>Plano solicitado<select name="plan" required value={planTarget} onChange={event => setPlanTarget(event.target.value)}><option value="">Escolha um plano</option>{(sub.commercial ? [['INITIAL', 'Inicial'], ['COMMERCIAL', 'Comercial'], ['PROFESSIONAL', 'Profissional']] : [['ESSENTIAL', 'Essencial'], ['PRO', 'Pro']]).filter(([code]) => sub.commercial || sub.plan.code !== code).map(([code, name]) => <option key={code} value={code}>{name}</option>)}</select></label>
+        {sub.commercial && <label>Blocos de 20 mesas · {money(5990)} por bloco ao mês<input name="extra_blocks" type="number" min={0} max={50} required defaultValue={sub.extra_blocks} /></label>}
         <label>Motivo<input name="reason" required maxLength={300} /></label><button className="saas-primary" disabled={busy}>Enviar solicitação</button>
       </form>}
     </div>}
@@ -115,7 +118,7 @@ export default function AdminBilling({ area }: { area: 'resumo' | 'assinatura' }
         <button className="saas-primary" disabled={busy}>Salvar dados</button>
       </form>}
       {!onboarding.completed_at && <><ul className="saas-checklist">{checks.filter(([key]) => (key !== 'tables' || onboarding.mode !== 'COUNTER') && (key !== 'counter' || onboarding.mode !== 'TABLE')).map(([key, label, href]) => <li key={key}><span aria-label={onboarding.checklist[key] ? 'Concluído' : 'Pendente'}>{onboarding.checklist[key] ? '✓' : '○'}</span><a href={href}>{label}</a></li>)}</ul>
-      {billing?.financial_access ? <button className="saas-primary" type="button" disabled={busy || !onboarding.checklist.catalog || !onboarding.checklist.tables || !onboarding.checklist.counter} onClick={() => { void save('/onboarding/complete/', {}, 'Configuração concluída. A operação já pode receber pedidos.'); }}>Concluir configuração</button> : <p>O início da operação depende da confirmação do pagamento.</p>}</>}
+      {billing?.financial_access ? <button className="saas-primary" type="button" disabled={busy || !onboarding.checklist.catalog || !onboarding.checklist.tables || !onboarding.checklist.counter} onClick={() => { void save('/onboarding/complete/', {}, 'Configuração concluída.'); }}>Concluir configuração</button> : <p>O início da operação depende da confirmação do pagamento.</p>}</>}
     </div>}
   </section>;
 }

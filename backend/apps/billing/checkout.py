@@ -61,9 +61,21 @@ def reserve_attempt(staff, data):
         owner = OwnerRegistration.objects.filter(company=company, user=staff.user).first()
         if not owner:
             raise PermissionDenied()
+        if (
+            (settings.TAPSERVE_PHYSICAL_CHECKOUT_ENABLED or settings.ASAAS_ENVIRONMENT == "production")
+            and data["plan"] != "INTERNAL_TEST"
+            and not CheckoutSession.objects.filter(subscription__company=company).exists()
+        ):
+            raise PermissionDenied("Use a contratação com pedido de plaquinhas.")
         plan = Plan.objects.filter(code=data["plan"], active=True).first()
+        from apps.commerce.services import PLANS
+
+        if data["plan"] in PLANS:
+            raise ValidationError({"plan": "Use a contratação com pedido de plaquinhas."})
         if plan is None or (
-            plan.internal_test and (not owner.internal_test or not asaas.configured())
+            plan.internal_test and (
+                not owner.internal_test or not asaas.configured() or settings.ASAAS_ENVIRONMENT != "sandbox"
+            )
         ):
             raise ValidationError({"plan": "Plano indisponível."})
         method = data["method"]
@@ -90,6 +102,8 @@ def reserve_attempt(staff, data):
             defaults={"plan": plan, "method": method, "monthly_cents": monthly_cents},
         )
         last = sub.checkouts.order_by("-created_at").first()
+        if hasattr(sub, "commercial_contract"):
+            raise Conflict("Já existe uma contratação vinculada à empresa.")
         if last and last.status not in RETRYABLE:
             if sub.plan_id != plan.pk or sub.method != method or sub.extra_table_blocks != blocks:
                 raise Conflict("Já existe uma contratação em andamento para esta empresa.")

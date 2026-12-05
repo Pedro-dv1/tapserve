@@ -16,6 +16,7 @@ type Row = {
   external_id?: string; cents?: number; due_date?: string; event?: string; resource?: string;
   attempts?: number; processed_at?: string | null; error?: string; retry_at?: string;
   action?: string; reason?: string; resolution?: string; resource_id?: string; operator_id?: number; created_at?: string; received_at?: string;
+  requested_cents?: number | null; requested_blocks?: number | null; effective_due?: string | null; applying?: boolean;
 };
 export default function PlatformBilling() {
   const [section, setSection] = useState<(typeof sections)[number][0]>('companies');
@@ -73,7 +74,11 @@ export default function PlatformBilling() {
         </div>{(row.label || row.status || row.subscription || row.event) && <span>{row.label || row.status || row.subscription?.label || (row.processed_at ? 'Processado' : 'Pendente')}</span>}</div>
         {section === 'companies' && row.owner && !row.subscription && !row.internal && <button type="button" className="saas-secondary" onClick={() => setTarget({ path: '/platform/billing/test/' + row.id + '/', label: 'Autorizar homologação para ' + row.name })}>Autorizar teste Sandbox</button>}
         {row.internal && <p>Homologação interna autorizada</p>}
-        {section === 'changes' && !row.processed_at && <button type="button" className="saas-secondary" onClick={() => setTarget({ path: '/platform/billing/changes/' + row.id + '/close/', label: 'Encerrar solicitação de ' + row.company })}>Encerrar sem alterar cobrança</button>}
+        {section === 'changes' && row.requested_cents != null && <p>{money(row.requested_cents)} mensais · {row.requested_blocks} blocos{row.effective_due && ' · ciclo de ' + dateLabel(row.effective_due)}</p>}
+        {section === 'changes' && !row.processed_at && <div className="saas-actions">
+          {row.requested_cents != null && <button type="button" className="saas-secondary" onClick={() => setTarget({ path: '/platform/billing/changes/' + row.id + '/apply/', label: 'Aplicar no próximo ciclo de ' + row.company })}>{row.applying ? 'Conciliar alteração' : 'Aprovar alteração'}</button>}
+          {!row.applying && <button type="button" className="saas-secondary" onClick={() => setTarget({ path: '/platform/billing/changes/' + row.id + '/close/', label: 'Encerrar solicitação de ' + row.company })}>Encerrar sem alterar cobrança</button>}
+        </div>}
         {section === 'webhooks' && <button type="button" className="saas-secondary" onClick={() => setTarget({ path: '/platform/billing/webhooks/' + row.id + '/retry/', label: 'Reenfileirar ' + row.event })}>Reenfileirar evento</button>}
       </article>)}
       <nav className="saas-actions" aria-label="Páginas da plataforma"><button type="button" className="saas-secondary" disabled={!rows.previous} onClick={() => { setRows(null); setPage(value => value - 1); }}>Anterior</button><span>Página {page}</span><button type="button" className="saas-secondary" disabled={!rows.next} onClick={() => { setRows(null); setPage(value => value + 1); }}>Próxima</button></nav>

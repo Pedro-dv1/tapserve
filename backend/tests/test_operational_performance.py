@@ -29,6 +29,9 @@ from tests.test_identity import owner_client
 def test_operational_profile(identity_data, catalog_data):
     unit, owner = identity_data[:2]
     _, category, sector, product, _, _ = catalog_data
+    # Validate seed batches during setup instead of queuing all guards for one teardown statement.
+    with connection.cursor() as cursor:
+        cursor.execute("SET CONSTRAINTS ALL IMMEDIATE")
     ProductionAssignment.objects.create(staff=owner, sector=sector)
     Product.objects.bulk_create(
         [
@@ -60,7 +63,8 @@ def test_operational_profile(identity_data, catalog_data):
         [SessionPoint(session=s, point=p) for s, p in zip(sessions, points, strict=True)]
     )
     batches = OrderBatch.objects.bulk_create(
-        [OrderBatch(session=s, origin_session=s, staff=owner) for s in sessions for _ in range(20)]
+        [OrderBatch(session=s, origin_session=s, staff=owner) for s in sessions for _ in range(20)],
+        batch_size=200,
     )
     OrderItem.objects.bulk_create(
         [
@@ -76,7 +80,8 @@ def test_operational_profile(identity_data, catalog_data):
             )
             for b in batches
             for i in range(4)
-        ]
+        ],
+        batch_size=200,
     )
     AuditEvent.objects.bulk_create(
         [

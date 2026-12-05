@@ -3,13 +3,14 @@
 import secrets
 import uuid
 from decimal import Decimal
+from unittest.mock import patch
 
 import pytest
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.hashers import make_password
 from django.core.management import call_command
-from django.db import connections
+from django.db import connections, transaction
 from psycopg import sql
 
 from apps.access.models import ServicePoint
@@ -26,6 +27,14 @@ def django_db_setup(django_db_blocker):
     configuration = settings.DATABASES["default"]
     original_options = configuration["OPTIONS"].copy()
     database = connections["default"]
+    execute_sql_flush = database.ops.execute_sql_flush
+
+    def flush_test_schema(statements):
+        # TRUNCATE of the entire fixture schema has a different budget from an application query.
+        with transaction.atomic(using=database.alias), database.cursor() as cursor:
+            cursor.execute("SET LOCAL statement_timeout = '60s'")
+            execute_sql_flush(statements)
+
     with django_db_blocker.unblock():
         assert settings.SETTINGS_MODULE == "config.settings.test"
         assert database.vendor == "postgresql"
@@ -39,7 +48,8 @@ def django_db_setup(django_db_blocker):
         )
         try:
             call_command("migrate", verbosity=0, interactive=False)
-            yield
+            with patch.object(database.ops, "execute_sql_flush", flush_test_schema):
+                yield
         finally:
             connections.close_all()
             configuration["OPTIONS"] = original_options

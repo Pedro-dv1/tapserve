@@ -66,10 +66,10 @@
     "semantic_hash": "d41d8cd98f00b204e9800998ecf8427e"
   },
   "backend/apps/access/models.py": {
-    "mtime": 1793651498.6030023,
-    "seen": 1794070085.0359054,
-    "ast_hash": "e6ea7d29aa34859ce636fe2d3e780f02",
-    "semantic_hash": "e6ea7d29aa34859ce636fe2d3e780f02"
+    "mtime": 1795467216.8505838,
+    "seen": 1795467280.829152,
+    "ast_hash": "b001845e3e3077e1088c2465d681452a",
+    "semantic_hash": ""
   },
   "backend/apps/access/serializers.py": {
     "mtime": 1793649775.975601,
@@ -78,9 +78,9 @@
     "semantic_hash": "7b99677943152b8f4b4e67e42d1694f1"
   },
   "backend/apps/access/services.py": {
-    "mtime": 1794951686.9876804,
-    "seen": 1794951783.8957736,
-    "ast_hash": "8da7928371f205fb759d5641f10a7452",
+    "mtime": 1795468595.474391,
+    "seen": 1795468854.8573172,
+    "ast_hash": "2bed89f904dd87cf14aef03a9d76e451",
     "semantic_hash": ""
   },
   "backend/apps/access/views.py": {
@@ -330,21 +330,21 @@
     "semantic_hash": "d41d8cd98f00b204e9800998ecf8427e"
   },
   "backend/apps/identity/models.py": {
-    "mtime": 1794951686.975394,
-    "seen": 1794951783.9509723,
-    "ast_hash": "6f8385d63552513db5597e404f55f5be",
+    "mtime": 1795466497.8750584,
+    "seen": 1795466579.5979488,
+    "ast_hash": "954fbae4ed5cb4fcaafd410bf921ca6e",
     "semantic_hash": ""
   },
   "backend/apps/identity/permissions.py": {
-    "mtime": 1795193836.600247,
-    "seen": 1795193963.896777,
-    "ast_hash": "640a789d3268bae4e78e213f7a503ca9",
+    "mtime": 1796487324.5106542,
+    "seen": 1796487518.6765091,
+    "ast_hash": "af6a3951a0b342ac735e707bfc3b9ccc",
     "semantic_hash": ""
   },
   "backend/apps/identity/platform.py": {
-    "mtime": 1794951686.98154,
-    "seen": 1794951783.951972,
-    "ast_hash": "7a94b0cefb901d6ccf53563f7d373fc2",
+    "mtime": 1796484928.382828,
+    "seen": 1796484961.7241447,
+    "ast_hash": "ed864d8709b96e34375deda574d73d94",
     "semantic_hash": ""
   },
   "backend/apps/identity/schema.py": {
@@ -354,9 +354,9 @@
     "semantic_hash": "09bba6caf8b965e40289f31d1b29c2a4"
   },
   "backend/apps/identity/serializers.py": {
-    "mtime": 1795193837.8835576,
-    "seen": 1795193963.8997502,
-    "ast_hash": "24875c9fefa147d7c4854d9c34399338",
+    "mtime": 1795468287.4728582,
+    "seen": 1795468334.8976855,
+    "ast_hash": "baf578102db6f5cf5758e7d282266bfe",
     "semantic_hash": ""
   },
   "backend/apps/identity/services.py": {
@@ -366,9 +366,9 @@
     "semantic_hash": "0455855720a06572f3a717e585e2a41f"
   },
   "backend/apps/identity/views.py": {
-    "mtime": 1795193837.2606668,
-    "seen": 1795193963.9007726,
-    "ast_hash": "2f458e360c3d39aae945c96a91ef8699",
+    "mtime": 1795468286.9084058,
+    "seen": 1795468334.90179,
+    "ast_hash": "39f06b10aaa5a4fbfadfb25364657fd3",
     "semantic_hash": ""
   },
   "backend/apps/orders/__init__.py": {
@@ -384,10 +384,10 @@
     "semantic_hash": "9b7f09a3533f439cb4c16588a96bbaa8"
   },
   "backend/apps/orders/interventions.py": {
-    "mtime": 1793243579.5145564,
-    "seen": 1794070085.0374272,
-    "ast_hash": "94da0e112c6c193ad131ed0878a9bb2d",
-    "semantic_hash": "94da0e112c6c193ad131ed0878a9bb2d"
+    "mtime": 1795467223.9315016,
+    "seen": 1795467280.9711046,
+    "ast_hash": "edfa761e07776abadec35c1ff032a013",
+    "semantic_hash": ""
   },
   "backend/apps/orders/management/__init__.py": {
     "mtime": 1791322661.8603208,
@@ -522,15 +522,15 @@
     "semantic_hash": "442d0938e8595b4db0656826b9f1a1a5"
   },
   "backend/apps/orders/production.py": {
-    "mtime": 1793243092.30323,
-    "seen": 1794070085.0374272,
-    "ast_hash": "2b798677fdf4df169c38422634f70c7d",
-    "semantic_hash": "2b798677fdf4df169c38422634f70c7d"
+    "mtime": 1795467223.941175,
+    "seen": 1795467281.0113745,
+    "ast_hash": "d95d956947b78b4c97d7160481ce557c",
+    "semantic_hash": ""
   },
   "backend/apps/orders/realtime.py": {
-    "mtime": 1795193839.3349192,
-    "seen": 1795193963.9577165,
-    "ast_hash": "05602747677bb9f7f994a2b2e1424f6d",
+    "mtime": 1796487324.8588939,
+    "seen": 1796487518.7237403,
+    "ast_hash": "7f2ec0cddf7ce5ce1aea399a21ff989d",
     "semantic_hash": ""
   },
   "backend/apps/orders/serializers.py": {
@@ -540,28 +540,28 @@
     "semantic_hash": "6994475635233e4f30b02f9715bd4fc4"
   },
   "backend/apps/orders/service_requests.py": {
-    "mtime": 1794951687.0256038,
-    "seen": 1794951783.9975371,
-    "ast_hash": "cafe1e18a21045f100af81483ff45ab1",
+    "mtime": 1795467223.9453075,
+    "seen": 1795467281.0123754,
+    "ast_hash": "b19417aaa66b64bf5c5bb1b1806d876a",
     "semantic_hash": ""
   },
   "backend/apps/orders/services.py": {
-    "mtime": 1794951687.0145884,
-    "seen": 1794951783.9975371,
-    "ast_hash": "a616f4382b708d6cad59d2ef0880a4be",
+    "mtime": 1795467217.9073703,
+    "seen": 1795467281.0123754,
+    "ast_hash": "a98bcadd59f79679f8721a4fff003f91",
     "semantic_hash": ""
   },
   "backend/apps/orders/settlement.py": {
-    "mtime": 1794952400.395357,
-    "seen": 1794952584.2463763,
-    "ast_hash": "34f93a1076ae7811d8e0fc3cd2dba6f7",
+    "mtime": 1795467223.951435,
+    "seen": 1795467281.0123754,
+    "ast_hash": "fe8e2282231ac094315f9837bbf6bb04",
     "semantic_hash": ""
   },
   "backend/apps/orders/views.py": {
-    "mtime": 1793652911.227335,
-    "seen": 1794070085.0374272,
-    "ast_hash": "494804d889836902203184978c1a55aa",
-    "semantic_hash": "494804d889836902203184978c1a55aa"
+    "mtime": 1795467223.9287348,
+    "seen": 1795467281.0123754,
+    "ast_hash": "17c280a4e8707f4724d5b122b3b34706",
+    "semantic_hash": ""
   },
   "backend/apps/organizations/__init__.py": {
     "mtime": 1791317874.344265,
@@ -684,9 +684,9 @@
     "semantic_hash": "d41d8cd98f00b204e9800998ecf8427e"
   },
   "backend/config/settings/base.py": {
-    "mtime": 1794966246.2030995,
-    "seen": 1794969546.9221272,
-    "ast_hash": "fe10a8b47e83c0d40d61ce356289c27a",
+    "mtime": 1795466496.425842,
+    "seen": 1795466579.6917257,
+    "ast_hash": "71c9b6ecff4552c8edeb0f6914d3e6c7",
     "semantic_hash": ""
   },
   "backend/config/settings/dev.py": {
@@ -696,10 +696,10 @@
     "semantic_hash": "39a5f13378f478983eba47d5dbbad985"
   },
   "backend/config/settings/prod.py": {
-    "mtime": 1793649919.1717296,
-    "seen": 1794070085.0384665,
-    "ast_hash": "679e52cd64ea4f81e23da04d9f9f0c99",
-    "semantic_hash": "679e52cd64ea4f81e23da04d9f9f0c99"
+    "mtime": 1796485102.1897202,
+    "seen": 1796485283.6195757,
+    "ast_hash": "b3f3de7f9068055d2671c05d2bea3e7d",
+    "semantic_hash": ""
   },
   "backend/config/settings/qa.py": {
     "mtime": 1793795544.62343,
@@ -714,9 +714,9 @@
     "semantic_hash": "f8449f8abbb21c36f559120c9f2cdd17"
   },
   "backend/config/urls.py": {
-    "mtime": 1794951686.9616828,
-    "seen": 1794951784.0669456,
-    "ast_hash": "6a1e2e5bb94411004c43d2ba2cdaf9f5",
+    "mtime": 1795467136.6251411,
+    "seen": 1795467147.9546182,
+    "ast_hash": "bba8c3e2813a00b31a05f1f6c63ed00c",
     "semantic_hash": ""
   },
   "backend/config/wsgi.py": {
@@ -744,10 +744,10 @@
     "semantic_hash": "d41d8cd98f00b204e9800998ecf8427e"
   },
   "backend/tests/conftest.py": {
-    "mtime": 1793219754.5496056,
-    "seen": 1794070085.0384665,
-    "ast_hash": "0cae3d36b2673f2ac9038771c1d82e63",
-    "semantic_hash": "0cae3d36b2673f2ac9038771c1d82e63"
+    "mtime": 1796486158.8747272,
+    "seen": 1796486520.2396712,
+    "ast_hash": "3f0a362b46e23f3c9793178b669251bc",
+    "semantic_hash": ""
   },
   "backend/tests/media.py": {
     "mtime": 1793221403.6784346,
@@ -798,10 +798,10 @@
     "semantic_hash": "8d4a71c5717489df534f8599d28feea3"
   },
   "backend/tests/test_distributed_realtime.py": {
-    "mtime": 1793652025.795534,
-    "seen": 1794070085.0384665,
-    "ast_hash": "33b6e9791c10e712ac4bfd5a2f3324dc",
-    "semantic_hash": "33b6e9791c10e712ac4bfd5a2f3324dc"
+    "mtime": 1796485201.757617,
+    "seen": 1796485283.6450608,
+    "ast_hash": "b7317bb03b81a8fc9ece807e1aaaa1af",
+    "semantic_hash": ""
   },
   "backend/tests/test_environment_seed.py": {
     "mtime": 1793800875.4511774,
@@ -810,10 +810,10 @@
     "semantic_hash": "054c03851dd958b173a871fbf67d908e"
   },
   "backend/tests/test_foundation.py": {
-    "mtime": 1793649799.4617283,
-    "seen": 1794070085.0384665,
-    "ast_hash": "d4f5e07d60767b218a5028719a97706e",
-    "semantic_hash": "d4f5e07d60767b218a5028719a97706e"
+    "mtime": 1796485199.373653,
+    "seen": 1796485283.6468127,
+    "ast_hash": "684ae4936f6527da5279ef7efe8b84dd",
+    "semantic_hash": ""
   },
   "backend/tests/test_functional_restructure.py": {
     "mtime": 1793223081.7408512,
@@ -876,9 +876,9 @@
     "semantic_hash": "3b724f96b71de0b1afd74962013392ac"
   },
   "backend/tests/test_operational_performance.py": {
-    "mtime": 1794361824.0466728,
-    "seen": 1794361904.4125311,
-    "ast_hash": "1b612212f75be4e9ce07614c30ef999f",
+    "mtime": 1796487736.7052245,
+    "seen": 1796487879.496951,
+    "ast_hash": "875a077a2772ceb1dbb20c9baeea3a0a",
     "semantic_hash": ""
   },
   "backend/tests/test_operational_redesign.py": {
@@ -888,10 +888,10 @@
     "semantic_hash": "ed6eb99df189fb43c60146a9c8174f0c"
   },
   "backend/tests/test_operations_artifacts.py": {
-    "mtime": 1793655275.3769853,
-    "seen": 1794070085.0384665,
-    "ast_hash": "2ae033cd0089ead41608608a6e735a94",
-    "semantic_hash": "2ae033cd0089ead41608608a6e735a94"
+    "mtime": 1796485412.863569,
+    "seen": 1796485520.1254423,
+    "ast_hash": "2b9bd9bb478ba99ed4b04804d6ae2818",
+    "semantic_hash": ""
   },
   "backend/tests/test_orders.py": {
     "mtime": 1793222565.2407978,
@@ -1266,9 +1266,9 @@
     "semantic_hash": ""
   },
   "frontend/src/features/staff/PlatformScreen.tsx": {
-    "mtime": 1794952073.529309,
-    "seen": 1794952229.9179585,
-    "ast_hash": "2e0bbbb758410ac4d027248ee6feaedc",
+    "mtime": 1795467830.058693,
+    "seen": 1795467898.8333795,
+    "ast_hash": "1f144ed2ba0d876361a624da1bdef6ea",
     "semantic_hash": ""
   },
   "frontend/src/features/staff/PointIdentifiers.tsx": {
@@ -1338,9 +1338,9 @@
     "semantic_hash": "e2fbbdc14ed9968311dcc24a79150f5d"
   },
   "frontend/src/features/staff/StaffScreen.tsx": {
-    "mtime": 1795195484.4311008,
-    "seen": 1795196332.1908557,
-    "ast_hash": "85b560e7d161db1a5e53f7d5bb7e509e",
+    "mtime": 1795467476.0431378,
+    "seen": 1795467520.5985756,
+    "ast_hash": "e1f47c34154dbfd309a9d20c93eb77d1",
     "semantic_hash": ""
   },
   "frontend/src/features/staff/StaffUI.tsx": {
@@ -1356,9 +1356,9 @@
     "semantic_hash": "18bbb7e245b603ae8cf6ea48595582e6"
   },
   "frontend/src/features/staff/navigation.ts": {
-    "mtime": 1795193954.1167989,
-    "seen": 1795193964.4388227,
-    "ast_hash": "ddffd270876163e5bbd72bb8511e17f4",
+    "mtime": 1795468288.8586597,
+    "seen": 1795468335.3457615,
+    "ast_hash": "bbeab8a6309d3eb866d6e7d6b8dee8a1",
     "semantic_hash": ""
   },
   "frontend/src/features/staff/nfc.ts": {
@@ -1380,9 +1380,9 @@
     "semantic_hash": "a3578fa7a1feb5f3f3fe5310db2f4f56"
   },
   "frontend/src/lib/api.ts": {
-    "mtime": 1795193952.6144009,
-    "seen": 1795193964.4618995,
-    "ast_hash": "9e9cbc970169f739c211255a236f02b6",
+    "mtime": 1795468288.163294,
+    "seen": 1795468335.3677332,
+    "ast_hash": "3b83b2358b414e46ce57579f82fb9489",
     "semantic_hash": ""
   },
   "frontend/src/lib/formChanges.ts": {
@@ -1632,10 +1632,10 @@
     "semantic_hash": "f36539ecc9af68f33ebd72770ce4a19e"
   },
   "README.md": {
-    "mtime": 1793369312.8302636,
-    "seen": 1794070085.0384665,
-    "ast_hash": "a230d5eb9cbfc0d681417d6423d27e71",
-    "semantic_hash": "a230d5eb9cbfc0d681417d6423d27e71"
+    "mtime": 1796484849.1634507,
+    "seen": 1796484962.5987024,
+    "ast_hash": "467065c9bacf7f7a7a4878eeebc77f65",
+    "semantic_hash": ""
   },
   "assets/demo/README.md": {
     "mtime": 1791340539.7309701,
@@ -1788,9 +1788,9 @@
     "semantic_hash": ""
   },
   "site/package.json": {
-    "mtime": 1794599382.7407715,
-    "seen": 1794599471.110451,
-    "ast_hash": "7525f04d877486f9ca9b70afe7edc926",
+    "mtime": 1796484609.5013402,
+    "seen": 1796484962.4593346,
+    "ast_hash": "1cb3524e8a7e60756f6829c26384c700",
     "semantic_hash": ""
   },
   "site/src/config/contact.ts": {
@@ -1902,15 +1902,15 @@
     "semantic_hash": ""
   },
   "site/src/components/product.tsx": {
-    "mtime": 1794600250.9143994,
-    "seen": 1794600373.8725514,
-    "ast_hash": "abb57d5f58072cf82ee2f21c84ef3dc7",
+    "mtime": 1796494265.2281983,
+    "seen": 1796494328.376568,
+    "ast_hash": "3006e0f9dd3eea56268afe72b1b100db",
     "semantic_hash": ""
   },
   "site/src/components/ui.tsx": {
-    "mtime": 1794952073.5403666,
-    "seen": 1794952230.0289676,
-    "ast_hash": "f1168fb5c6414a91849f2a0d691ebb8a",
+    "mtime": 1796494656.8790026,
+    "seen": 1796494787.2315583,
+    "ast_hash": "6c757322755752901e16fb0272c5bf9a",
     "semantic_hash": ""
   },
   "site/src/data/faq.ts": {
@@ -2016,9 +2016,9 @@
     "semantic_hash": ""
   },
   "site/src/App.tsx": {
-    "mtime": 1794966899.687208,
-    "seen": 1794969547.787981,
-    "ast_hash": "4252e3a7120894c9f58673feeee7a683",
+    "mtime": 1796494655.897756,
+    "seen": 1796494787.2315583,
+    "ast_hash": "c1027731a59bbbb8eb6023f9dc915594",
     "semantic_hash": ""
   },
   "site/src/main.tsx": {
@@ -2028,9 +2028,9 @@
     "semantic_hash": ""
   },
   "site/src/pages.tsx": {
-    "mtime": 1794966899.623924,
-    "seen": 1794969547.8268056,
-    "ast_hash": "9534dfc98e18e48c4e6da997c6e28d0d",
+    "mtime": 1796494682.309604,
+    "seen": 1796494787.2475538,
+    "ast_hash": "47a305687764db4edfde0234b23bcf5b",
     "semantic_hash": ""
   },
   "site/src/render.tsx": {
@@ -2142,9 +2142,9 @@
     "semantic_hash": ""
   },
   "site/scripts/preview.mjs": {
-    "mtime": 1794599557.502254,
-    "seen": 1794599599.4612873,
-    "ast_hash": "8a62accf9a016ca88b7990f8b1de530d",
+    "mtime": 1796484610.8062432,
+    "seen": 1796484962.4721372,
+    "ast_hash": "05d4d838c87dca984410c2b7f879539f",
     "semantic_hash": ""
   },
   "site/scripts/release-check.mjs": {
@@ -2154,9 +2154,9 @@
     "semantic_hash": ""
   },
   "site/src/components/Demo.tsx": {
-    "mtime": 1794616641.7404785,
-    "seen": 1794616794.0807996,
-    "ast_hash": "3425cd3e1c29df061569bf37d5034ec2",
+    "mtime": 1796494322.681498,
+    "seen": 1796494328.376568,
+    "ast_hash": "37ffbe8617732404da446cce2b662c9f",
     "semantic_hash": ""
   },
   "site/assets/originals/generated/F04-customer-using-menu.png": {
@@ -2442,15 +2442,15 @@
     "semantic_hash": ""
   },
   "site/tests/site.test.mjs": {
-    "mtime": 1794967759.4591582,
-    "seen": 1794969547.8510458,
-    "ast_hash": "fad9083c5d0961ffefb0eaf1603fbe25",
+    "mtime": 1796494660.7669044,
+    "seen": 1796494787.271748,
+    "ast_hash": "e34ef35466e8d06633c98a65fc1f60f3",
     "semantic_hash": ""
   },
   "site/tests/browser.mjs": {
-    "mtime": 1794617068.0436118,
-    "seen": 1794617198.1948247,
-    "ast_hash": "da7faeff6710583c15a81f30a6e527cc",
+    "mtime": 1796494462.716784,
+    "seen": 1796494529.9014385,
+    "ast_hash": "8dfb727e3d45a4e47e56bef38fbc3173",
     "semantic_hash": ""
   },
   "site/public/assets/social/O01-og-default.png": {
@@ -2496,15 +2496,15 @@
     "semantic_hash": ""
   },
   "site/tests/http.mjs": {
-    "mtime": 1794616895.1784537,
-    "seen": 1794616956.3153617,
-    "ast_hash": "1037b45314ca5fe982b5b3d59e2e4c41",
+    "mtime": 1796484611.7646923,
+    "seen": 1796484962.5832226,
+    "ast_hash": "4bbea0e04125f0d728b922303bfd26bf",
     "semantic_hash": ""
   },
   "site/README.md": {
-    "mtime": 1794703943.095801,
-    "seen": 1794703952.939988,
-    "ast_hash": "6218ab3ba4599d4921cc855a8150c0c9",
+    "mtime": 1796487477.409329,
+    "seen": 1796487519.3058155,
+    "ast_hash": "fac65b5113faee57c9f4b418bacf6916",
     "semantic_hash": ""
   },
   "docs/site/GENERATED_ASSETS.json": {
@@ -2694,9 +2694,9 @@
     "semantic_hash": ""
   },
   "site/src/demo/main.tsx": {
-    "mtime": 1794603310.7809472,
-    "seen": 1794603513.6487973,
-    "ast_hash": "016322f0fb4721c03ac318e32ada8ce9",
+    "mtime": 1796494659.1635017,
+    "seen": 1796494787.2475538,
+    "ast_hash": "690fcb590fb04c2adbcef1054a68096f",
     "semantic_hash": ""
   },
   "site/produto-demo.html": {
@@ -2718,9 +2718,9 @@
     "semantic_hash": ""
   },
   "site/tests/browser-audit.mjs": {
-    "mtime": 1794617524.82153,
-    "seen": 1794617709.226791,
-    "ast_hash": "8867a9fa8f2bb6b70d1c805f3e1e469c",
+    "mtime": 1796494661.6546102,
+    "seen": 1796494787.2475538,
+    "ast_hash": "89ea89f40f427273257c686f7bd737ab",
     "semantic_hash": ""
   },
   "docs/site/REFINAMENTO_LANDING_2026-11-13.md": {
@@ -2784,9 +2784,9 @@
     "semantic_hash": ""
   },
   "backend/apps/billing/models.py": {
-    "mtime": 1795000974.3376143,
-    "seen": 1795001100.2504663,
-    "ast_hash": "94e0b3eb3ace24ca65797b65ac4d3a26",
+    "mtime": 1795469103.8840816,
+    "seen": 1795469117.4961298,
+    "ast_hash": "e5682243263bc0a275bbbe50ff006a4a",
     "semantic_hash": ""
   },
   "backend/apps/identity/provisioning.py": {
@@ -2814,33 +2814,33 @@
     "semantic_hash": ""
   },
   "backend/apps/billing/asaas.py": {
-    "mtime": 1795191971.68083,
-    "seen": 1795191985.9875512,
-    "ast_hash": "6d1bfe45b3eca271596fd98d9e70aed5",
+    "mtime": 1795468440.9499714,
+    "seen": 1795468579.928142,
+    "ast_hash": "594fa5779c8bd000c1c39625c9910e7c",
     "semantic_hash": ""
   },
   "backend/apps/billing/checkout.py": {
-    "mtime": 1795224487.8614151,
-    "seen": 1795224615.5005174,
-    "ast_hash": "7e4d6003623403363ff8fa9e9c7f36fb",
+    "mtime": 1795468659.343526,
+    "seen": 1795468854.8774166,
+    "ast_hash": "2e69cbe8cb0671f90126714902534484",
     "semantic_hash": ""
   },
   "backend/apps/billing/entitlements.py": {
-    "mtime": 1795195632.6006532,
-    "seen": 1795196330.740938,
-    "ast_hash": "3494d64d87ebce3a152482a49f92e99b",
+    "mtime": 1796487324.0810406,
+    "seen": 1796487518.52438,
+    "ast_hash": "fd5e413fe37f21211ca6b3d072f9621c",
     "semantic_hash": ""
   },
   "backend/apps/billing/reconcile.py": {
-    "mtime": 1795224487.327281,
-    "seen": 1795224615.5431292,
-    "ast_hash": "176a307c59d5ee33fc0a4760b33df357",
+    "mtime": 1795469107.7644415,
+    "seen": 1795469117.4961298,
+    "ast_hash": "8991779d0244d95a137dbf9ce56c4ca4",
     "semantic_hash": ""
   },
   "backend/apps/billing/webhooks.py": {
-    "mtime": 1795191971.692811,
-    "seen": 1795191985.998546,
-    "ast_hash": "7a2fa09893eb36d0fc245408c0123939",
+    "mtime": 1795468492.9231756,
+    "seen": 1795468580.143091,
+    "ast_hash": "8c653c743f35086b0c880b476a5496a4",
     "semantic_hash": ""
   },
   "backend/apps/billing/migrations/0002_plans.py": {
@@ -2850,21 +2850,21 @@
     "semantic_hash": ""
   },
   "backend/apps/billing/urls.py": {
-    "mtime": 1795000974.8700917,
-    "seen": 1795001100.2504663,
-    "ast_hash": "73eab68d21199b73e6186ac45c7dc2da",
+    "mtime": 1795469105.6014469,
+    "seen": 1795469117.4961298,
+    "ast_hash": "14ed2e87cc5130a315d1fe565cc5f794",
     "semantic_hash": ""
   },
   "backend/apps/billing/views.py": {
-    "mtime": 1795224550.835188,
-    "seen": 1795224615.545173,
-    "ast_hash": "3c6e535586058114bbb36fa51e27a6d4",
+    "mtime": 1795469104.6145458,
+    "seen": 1795469117.4961298,
+    "ast_hash": "dffc1d5ad4fbbcf529a8ddfd434ef482",
     "semantic_hash": ""
   },
   "backend/apps/billing/jobs.py": {
-    "mtime": 1795193955.2869985,
-    "seen": 1795193963.7857223,
-    "ast_hash": "82c067d2cb51c188df8fcc573febc9b3",
+    "mtime": 1795468756.1730947,
+    "seen": 1795468854.8875701,
+    "ast_hash": "702666df0f00ac9f59bd4197496eac93",
     "semantic_hash": ""
   },
   "backend/apps/billing/management/__init__.py": {
@@ -2880,9 +2880,9 @@
     "semantic_hash": ""
   },
   "backend/apps/billing/management/commands/run_billing.py": {
-    "mtime": 1795191666.4050913,
-    "seen": 1795191741.7503414,
-    "ast_hash": "ccf14c41618e2ccb3bb3074da029e227",
+    "mtime": 1796485104.8909044,
+    "seen": 1796485283.224132,
+    "ast_hash": "a34fcb4b56e105386c7b892bc8c8a237",
     "semantic_hash": ""
   },
   "backend/apps/billing/migrations/0003_subscription_last_polled_at.py": {
@@ -2910,21 +2910,21 @@
     "semantic_hash": ""
   },
   "frontend/src/features/billing/api.ts": {
-    "mtime": 1795224551.681425,
-    "seen": 1795224615.9051461,
-    "ast_hash": "eac618c37aeadf350ced8a26e12ee960",
+    "mtime": 1795468660.4807172,
+    "seen": 1795468856.2139404,
+    "ast_hash": "ca97adaa88aa297338e0a488fea85b32",
     "semantic_hash": ""
   },
   "frontend/src/features/billing/AdminBilling.tsx": {
-    "mtime": 1795194876.8656716,
-    "seen": 1795195288.275556,
-    "ast_hash": "80b6b244af3721d27806e2eb0c8cacb2",
+    "mtime": 1795469173.04772,
+    "seen": 1795469261.7275374,
+    "ast_hash": "259f5e13bbcb4609c6a81f3239d3b824",
     "semantic_hash": ""
   },
   "frontend/src/features/billing/PlatformBilling.tsx": {
-    "mtime": 1794952140.6021185,
-    "seen": 1794952229.866962,
-    "ast_hash": "4fe662509a60568cf5c9aef33c87e34b",
+    "mtime": 1795469174.904886,
+    "seen": 1795469261.736838,
+    "ast_hash": "691ba85b8336f16b4373e703abe1fe91",
     "semantic_hash": ""
   },
   "site/src/config/registration.ts": {
@@ -2949,12 +2949,6 @@
     "mtime": 1795225294.0058298,
     "seen": 1795225393.1608057,
     "ast_hash": "8f682deddf8622bf9f1e6f85ca63420b",
-    "semantic_hash": ""
-  },
-  "SAAS_BILLING.md": {
-    "mtime": 1794963621.320304,
-    "seen": 1794963860.8969965,
-    "ast_hash": "67a7fd52c4ce60f5ebbcc818739335aa",
     "semantic_hash": ""
   },
   "backend/apps/billing/google_login.py": {
@@ -2982,9 +2976,9 @@
     "semantic_hash": ""
   },
   "frontend/src/features/billing/OwnerContract.tsx": {
-    "mtime": 1795224617.4343565,
-    "seen": 1795224733.4859242,
-    "ast_hash": "126584c9a6b4fe321e9479fdb626d0e2",
+    "mtime": 1795467472.9212852,
+    "seen": 1795467520.537618,
+    "ast_hash": "66271934d7d8aea76020b414dc9ce6ad",
     "semantic_hash": ""
   },
   "frontend/src/features/billing/OwnerForm.tsx": {
@@ -3009,12 +3003,6 @@
     "mtime": 1795194544.5119655,
     "seen": 1795194564.6055763,
     "ast_hash": "9080972d71a0df087ed64a1eb01098c0",
-    "semantic_hash": ""
-  },
-  "SAAS_REDESIGN.md": {
-    "mtime": 1795003144.3360953,
-    "seen": 1795003333.4356983,
-    "ast_hash": "b1399ad78a1d3c90ca940f9a4e1c5612",
     "semantic_hash": ""
   },
   "backend/apps/billing/migrations/0006_googleidentity_last_authenticated_at_and_more.py": {
@@ -3042,15 +3030,231 @@
     "semantic_hash": ""
   },
   "frontend/src/features/billing/SubscriptionStatus.tsx": {
-    "mtime": 1795224935.438091,
-    "seen": 1795225092.9361246,
-    "ast_hash": "adbf982c513130e2ea993605bddcd5ca",
+    "mtime": 1795468661.8061404,
+    "seen": 1795468856.2139404,
+    "ast_hash": "5f7d7b001c86f277fa307e89459df2b8",
     "semantic_hash": ""
   },
   "frontend/src/features/billing/validation.ts": {
     "mtime": 1795194146.2564754,
     "seen": 1795194324.1631494,
     "ast_hash": "81a3ba99bfbf0a464f07f8838dc41d84",
+    "semantic_hash": ""
+  },
+  "TAPSERVE_SUPERPROMPT_CODEX_2026-11-23.md": {
+    "mtime": 1795466044.0364966,
+    "seen": 1795466329.9646528,
+    "ast_hash": "45d993f99fe4f3c8726304368419eca3",
+    "semantic_hash": ""
+  },
+  "backend/apps/commerce/__init__.py": {
+    "mtime": 1795466475.0360174,
+    "seen": 1795466579.5671349,
+    "ast_hash": "81051bcc2cf1bedf378224b0a93e2877",
+    "semantic_hash": ""
+  },
+  "backend/apps/commerce/models.py": {
+    "mtime": 1795468233.6909552,
+    "seen": 1795468334.688717,
+    "ast_hash": "52eada28c09acdf995f3098e236c58e3",
+    "semantic_hash": ""
+  },
+  "backend/apps/commerce/services.py": {
+    "mtime": 1796485103.1683822,
+    "seen": 1796485283.3577511,
+    "ast_hash": "05774e8ff39dbc7aad370238d8238577",
+    "semantic_hash": ""
+  },
+  "backend/apps/commerce/shipping.py": {
+    "mtime": 1796484929.770083,
+    "seen": 1796484961.6585004,
+    "ast_hash": "4a2c79e2cb9cc5b9004457f80cc19e94",
+    "semantic_hash": ""
+  },
+  "backend/apps/commerce/jobs.py": {
+    "mtime": 1795468995.641989,
+    "seen": 1795469117.5569155,
+    "ast_hash": "14da05ac7b04b68ed4b2ca4f49479e97",
+    "semantic_hash": ""
+  },
+  "backend/apps/commerce/logistics.py": {
+    "mtime": 1795469348.702469,
+    "seen": 1795469478.0952036,
+    "ast_hash": "b82b199c491353016a0ac0615bb9e8db",
+    "semantic_hash": ""
+  },
+  "backend/apps/commerce/payments.py": {
+    "mtime": 1795469348.7064645,
+    "seen": 1795469478.109845,
+    "ast_hash": "f3c6aa54d1546d4e98dc9d2e61be1631",
+    "semantic_hash": ""
+  },
+  "backend/apps/commerce/owner.py": {
+    "mtime": 1795468792.0058155,
+    "seen": 1795468855.1617577,
+    "ast_hash": "d4404cc7040852d86d62015c16188752",
+    "semantic_hash": ""
+  },
+  "backend/apps/commerce/serializers.py": {
+    "mtime": 1795469428.4047942,
+    "seen": 1795469478.109845,
+    "ast_hash": "1c02e8e3897987122c63fd61b25a6c58",
+    "semantic_hash": ""
+  },
+  "backend/apps/commerce/platform.py": {
+    "mtime": 1796485104.0422654,
+    "seen": 1796485283.3548853,
+    "ast_hash": "4abe8e1eaa53a5aa1615eccd343e9da9",
+    "semantic_hash": ""
+  },
+  "backend/apps/commerce/urls.py": {
+    "mtime": 1795467963.7465465,
+    "seen": 1795468082.1789432,
+    "ast_hash": "378781ff991ef7a328306060f6c966ec",
+    "semantic_hash": ""
+  },
+  "backend/apps/access/migrations/0007_deviceaccess_tag.py": {
+    "mtime": 1795467963.6624794,
+    "seen": 1795468081.9436433,
+    "ast_hash": "bc074504d668a01c1fea0919f02238b9",
+    "semantic_hash": ""
+  },
+  "backend/apps/billing/migrations/0007_alter_subscription_status.py": {
+    "mtime": 1795467963.6887443,
+    "seen": 1795468082.0623457,
+    "ast_hash": "716c7bb17d8bcc665da2e9c374c38daf",
+    "semantic_hash": ""
+  },
+  "backend/apps/commerce/migrations/0001_initial.py": {
+    "mtime": 1795467963.8108265,
+    "seen": 1795468082.1699517,
+    "ast_hash": "3450e2be34dff0d24855fb8ab8847344",
+    "semantic_hash": ""
+  },
+  "backend/apps/commerce/migrations/__init__.py": {
+    "mtime": 1795467248.930686,
+    "seen": 1795467395.9755921,
+    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
+    "semantic_hash": ""
+  },
+  "backend/apps/identity/migrations/0012_platformoperator_role.py": {
+    "mtime": 1795467963.7526982,
+    "seen": 1795468082.3026333,
+    "ast_hash": "ece8bca41876788970dc82e481080c1e",
+    "semantic_hash": ""
+  },
+  "backend/apps/billing/migrations/0008_commercial_plans.py": {
+    "mtime": 1795467963.670635,
+    "seen": 1795468082.0623457,
+    "ast_hash": "27339c0a5ad56ade24ba2f7afad03691",
+    "semantic_hash": ""
+  },
+  "frontend/src/features/billing/PhysicalOrders.tsx": {
+    "mtime": 1795468754.4842367,
+    "seen": 1795468856.2098362,
+    "ast_hash": "72b88aef544640a9d508571a0fc3da08",
+    "semantic_hash": ""
+  },
+  "frontend/src/features/billing/PlatformCommerce.tsx": {
+    "mtime": 1795469431.5070693,
+    "seen": 1795469478.9193106,
+    "ast_hash": "c20b319a9bfd02c8bdb088c6f47799ad",
+    "semantic_hash": ""
+  },
+  "backend/tests/test_commerce.py": {
+    "mtime": 1796485200.2635043,
+    "seen": 1796485283.630676,
+    "ast_hash": "d1716c760cd6f0eced17276df2aef319",
+    "semantic_hash": ""
+  },
+  "backend/apps/commerce/migrations/0002_remove_shipment_commerce_shipment_per_order_unit_and_more.py": {
+    "mtime": 1795468791.9522133,
+    "seen": 1795468855.1499174,
+    "ast_hash": "57ca240fb8a186172b0308f4bf0642d3",
+    "semantic_hash": ""
+  },
+  "docs/INTEGRACOES_TAPSERVE.md": {
+    "mtime": 1796487476.6023843,
+    "seen": 1796487519.2301097,
+    "ast_hash": "8c0b263f0cad9c1ae02d2d8b1cc25405",
+    "semantic_hash": ""
+  },
+  "backend/apps/billing/migrations/0009_planchangerequest_effective_due_and_more.py": {
+    "mtime": 1795469344.2075953,
+    "seen": 1795469627.0019689,
+    "ast_hash": "fbd2b2bc2d8d3d56c79da7b4fcd5ee74",
+    "semantic_hash": ""
+  },
+  ".github/workflows/validate.yml": {
+    "mtime": 1796485290.8707395,
+    "seen": 1796485519.373339,
+    "ast_hash": "69ca5fb4c3e3f28587bbbfb227bb33a3",
+    "semantic_hash": ""
+  },
+  "deploy/lab_backup.py": {
+    "mtime": 1793650263.0814867,
+    "seen": 1796484962.0823143,
+    "ast_hash": "9d61dea0d68aef1e745ee01f5fea7482",
+    "semantic_hash": ""
+  },
+  "deploy/README.md": {
+    "mtime": 1796486262.5145688,
+    "seen": 1796486526.082374,
+    "ast_hash": "ab9e3b4fdda4dd643ff24b005e4046fe",
+    "semantic_hash": ""
+  },
+  "docs/RELEASE/AUDITORIA_TECNICA.md": {
+    "mtime": 1796487440.4034173,
+    "seen": 1796487519.2301097,
+    "ast_hash": "4894c603dc84123038d331711fc076c4",
+    "semantic_hash": ""
+  },
+  "docs/REQUIREMENTS_TRACEABILITY.md": {
+    "mtime": 1796485727.1121035,
+    "seen": 1796485944.3053272,
+    "ast_hash": "3df528625689b63bc566685bbd62d77e",
+    "semantic_hash": ""
+  },
+  "docs/RELEASE/BLOQUEIOS_EXTERNOS.md": {
+    "mtime": 1796485050.6291633,
+    "seen": 1796485520.9955554,
+    "ast_hash": "a40749168e86e71a24e4b912e8c5535b",
+    "semantic_hash": ""
+  },
+  "docs/RELEASE/CHECKLIST_PILOTO.md": {
+    "mtime": 1796485053.8587213,
+    "seen": 1796485520.9955554,
+    "ast_hash": "68c82c59f39a202f23be88d8675226d8",
+    "semantic_hash": ""
+  },
+  "docs/RELEASE/CONFIGURACOES_NECESSARIAS.md": {
+    "mtime": 1796486455.2942643,
+    "seen": 1796486526.2282906,
+    "ast_hash": "0d946bb954cf48a9035691e1da67beed",
+    "semantic_hash": ""
+  },
+  "docs/RELEASE/PLANO_DE_EXECUCAO.md": {
+    "mtime": 1796485049.21562,
+    "seen": 1796485520.9955554,
+    "ast_hash": "b89c2846ca60dadf4bc565e409eeadd5",
+    "semantic_hash": ""
+  },
+  "docs/RELEASE/RELATORIO_SEGURANCA.md": {
+    "mtime": 1796485734.4908285,
+    "seen": 1796485944.3053272,
+    "ast_hash": "5091fc98f0a0c19171b8b9acf8d6dd10",
+    "semantic_hash": ""
+  },
+  "docs/RELEASE/ESTADO_DO_PROJETO.md": {
+    "mtime": 1796487441.6627383,
+    "seen": 1796487519.2474868,
+    "ast_hash": "b14a7a8199420caa3afd67744f1fcac0",
+    "semantic_hash": ""
+  },
+  "docs/RELEASE/RELATORIO_DE_TESTES.md": {
+    "mtime": 1796487949.5550573,
+    "seen": 1796488034.460267,
+    "ast_hash": "d7000f6ac4417d78f8e40529df942f6b",
     "semantic_hash": ""
   },
   "frontend/package-lock.json": {

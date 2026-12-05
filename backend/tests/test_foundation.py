@@ -100,6 +100,18 @@ def test_production_import_with_explicit_security_config():
     assert import_prod(production_env()).returncode == 0
 
 
+def test_production_supports_private_filesystem_media_without_a_bucket():
+    environment = production_env()
+    environment.pop("TAPSERVE_MEDIA_BUCKET")
+    environment.pop("TAPSERVE_MEDIA_REGION")
+    environment["TAPSERVE_MEDIA_ROOT"] = str(Path(__file__).resolve().parent / "private-media")
+    assert import_prod(environment).returncode == 0
+    environment["TAPSERVE_MEDIA_ROOT"] = "relative/public"
+    result = import_prod(environment)
+    assert result.returncode != 0
+    assert "absolute, dedicated directory" in result.stderr
+
+
 @pytest.mark.django_db
 def test_health_uses_postgresql_and_sends_browser_headers(client):
     assert connection.vendor == "postgresql"

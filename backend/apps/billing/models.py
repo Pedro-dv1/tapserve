@@ -83,6 +83,8 @@ class Subscription(models.Model):
         PIX_OFFER = "PIX_OFFER", "Pix com oferta de autorização"
 
     class Status(models.TextChoices):
+        PENDING_ACTIVATION = "PENDING_ACTIVATION", "Aguardando ativação"
+        TRIAL_ACTIVE = "TRIAL_ACTIVE", "Primeiro ciclo em andamento"
         PENDING_PAYMENT = "PENDING_PAYMENT", "Aguardando pagamento"
         ACTIVE = "ACTIVE", "Ativa"
         PAST_DUE = "PAST_DUE", "Em atraso"
@@ -111,6 +113,10 @@ class PlanChangeRequest(models.Model):
     target = models.ForeignKey(Plan, on_delete=models.PROTECT)
     actor = models.ForeignKey("identity.Staff", on_delete=models.PROTECT)
     reason = models.CharField(max_length=300)
+    requested_blocks = models.PositiveSmallIntegerField(null=True)
+    requested_cents = models.PositiveIntegerField(null=True)
+    previous_cents = models.PositiveIntegerField(null=True)
+    effective_due = models.DateField(null=True)
     resolution = models.CharField(max_length=300, blank=True)
     resolved_at = models.DateTimeField(null=True)
     created_at = models.DateTimeField(auto_now_add=True)

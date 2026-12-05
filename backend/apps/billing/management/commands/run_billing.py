@@ -32,11 +32,14 @@ class Command(BaseCommand):
             return
         try:
             self.run()
+            logger.info("billing_run_completed")
         finally:
             with connection.cursor() as cursor:
                 cursor.execute("SELECT pg_advisory_unlock(%s)", [LOCK_ID])
 
     def run(self):
+        from apps.commerce import jobs as commerce_jobs
+
         now = timezone.now()
         events = (
             WebhookEvent.objects.filter(
@@ -103,6 +106,7 @@ class Command(BaseCommand):
         )
         for identifier in list(bill_ids):
             jobs.send_billing_email(identifier)
+        commerce_jobs.run()
 
     def provider_job(self, handler, subscription):
         try:

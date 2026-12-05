@@ -1,4 +1,4 @@
-"""Asaas Sandbox transport. Never follow redirects with the API credential."""
+"""Asaas transport. Never follow redirects with the API credential."""
 
 import json
 import logging
@@ -13,6 +13,7 @@ from django.conf import settings
 from rest_framework.exceptions import APIException
 
 BASE = "https://api-sandbox.asaas.com/v3"
+PRODUCTION_BASE = "https://api.asaas.com/v3"
 RESOURCE_ID = re.compile(r"[a-zA-Z0-9_-]{1,100}")
 logger = logging.getLogger("tapserve.billing")
 
@@ -37,8 +38,15 @@ class NoRedirects(HTTPRedirectHandler):
 
 
 def configured():
+    if settings.ASAAS_ENVIRONMENT == "production":
+        return (
+            settings.ASAAS_API_URL == PRODUCTION_BASE
+            and settings.ASAAS_API_KEY.startswith("$aact_prod_")
+            and settings.PUBLIC_APP_ORIGIN.startswith("https://")
+        )
     return (
         settings.ASAAS_ENVIRONMENT == "sandbox"
+        and settings.SETTINGS_MODULE != "config.settings.prod"
         and settings.ASAAS_API_URL in {BASE, "https://sandbox.asaas.com/api/v3"}
         and settings.ASAAS_API_KEY.startswith("$aact_hmlg_")
     )
@@ -79,11 +87,12 @@ def json_body(fields):
     )
 
 
-def api(method, path, payload=None, **query):
+def api(method, path, payload=None, *, timeout=8, **query):
     if not configured():
         raise AsaasUnavailable()
     request = Request(  # noqa: S310 - origin is fixed and paths use validated resource IDs.
-        BASE + path + ("?" + urlencode(query) if query else ""),
+        (PRODUCTION_BASE if settings.ASAAS_ENVIRONMENT == "production" else BASE)
+        + path + ("?" + urlencode(query) if query else ""),
         data=json_body(payload).encode() if payload is not None else None,
         method=method,
         headers={
@@ -94,7 +103,7 @@ def api(method, path, payload=None, **query):
         },
     )
     try:
-        with build_opener(NoRedirects).open(request, timeout=8) as response:
+        with build_opener(NoRedirects).open(request, timeout=timeout) as response:
             raw = response.read(2_000_001)
             if len(raw) > 2_000_000:
                 raise AsaasUnavailable()
@@ -118,7 +127,8 @@ def api(method, path, payload=None, **query):
 
 
 def hosted_checkout(external_id):
-    return "https://sandbox.asaas.com/checkoutSession/show?" + urlencode(
+    host = "asaas.com" if settings.ASAAS_ENVIRONMENT == "production" else "sandbox.asaas.com"
+    return f"https://{host}/checkoutSession/show?" + urlencode(
         {"id": resource(external_id)}
     )
 

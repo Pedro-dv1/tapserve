@@ -12,6 +12,7 @@
     "build": "tsc --noEmit && vite build --configLoader native && vite build --configLoader native --ssr src/render.tsx --outDir .ssr && node scripts/prerender.mjs",
     "preview": "node scripts/preview.mjs",
     "test:browser": "node tests/browser.mjs",
+    "test:browser:local": "node tests/browser.mjs --local",
     "test:http": "node tests/http.mjs",
     "check:release": "node scripts/release-check.mjs"
   },

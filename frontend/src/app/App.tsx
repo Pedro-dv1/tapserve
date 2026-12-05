@@ -38,7 +38,7 @@ const OwnerScreen = lazy(() => import('../features/billing/OwnerScreen'));
 const StaffScreen = lazy(() => import('../features/staff/StaffScreen'));
 const PlatformScreen = lazy(() => import('../features/staff/PlatformScreen'));
 const CustomerScreen = lazy(() => import('../features/customer/CustomerScreen'));
-const PublicLegalPage = lazy(() => import('../legal/LegalDocument'));
+const PublicLegalPage = lazy(() => import('../legal/LegalReview'));
 
 function HealthScreen() {
   const [status, setStatus] = useState<Status>({ kind: 'loading' });

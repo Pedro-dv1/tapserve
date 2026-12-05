@@ -85,7 +85,9 @@ def audience(scope):
     if (
         identity is None
         or not identity.allows("VIEW_OPERATION")
-        or not company_has_financial_access(identity.staff.unit.company_id)
+        or not company_has_financial_access(
+            identity.staff.unit.company_id, unit_id=identity.staff.unit_id
+        )
     ):
         return None
     sectors = (

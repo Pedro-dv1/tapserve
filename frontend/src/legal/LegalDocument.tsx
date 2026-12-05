@@ -1,4 +1,3 @@
-import { useEffect } from 'react';
 import { legalDocuments, legalSources, legalVersion } from './documents';
 import type { LegalKind } from './documents';
 import './legal.css';
@@ -20,9 +19,4 @@ export function LegalDocument({ kind }: { kind: LegalKind }) {
       </article>
     </div>
   </div>;
-}
-
-export default function PublicLegalPage({ kind }: { kind: LegalKind }) {
-  useEffect(() => { document.title = `${legalDocuments[kind].title} | TapServe`; }, [kind]);
-  return <div className="legal-standalone"><a className="legal-skip" href="#conteudo-legal">Ir para o conteúdo</a><header className="legal-app-header"><a href="/" aria-label="TapServe — início"><img src="/brand/TapServe_logo_wordmark.svg" width="180" height="60" alt="TapServe" /></a><a href="/staff/login">Acesso da equipe</a></header><main id="conteudo-legal" tabIndex={-1}><LegalDocument kind={kind} /></main><footer className="legal-app-footer"><span>TapServe</span><nav aria-label="Documentos legais"><a href="/privacidade">Política de Privacidade</a><a href="/termos">Termos de Uso</a></nav></footer></div>;
 }
