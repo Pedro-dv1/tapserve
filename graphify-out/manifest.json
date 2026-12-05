@@ -1020,9 +1020,9 @@
     "semantic_hash": ""
   },
   "frontend/src/app/App.tsx": {
-    "mtime": 1795193952.0829117,
-    "seen": 1795193964.221998,
-    "ast_hash": "181793eb81357068f4458a32b77718fd",
+    "mtime": 1796495662.3025174,
+    "seen": 1796496600.3998075,
+    "ast_hash": "6f7fbb0c6efc2f69f74482dda72e1fc1",
     "semantic_hash": ""
   },
   "frontend/src/app/ErrorBoundary.tsx": {
@@ -1800,9 +1800,9 @@
     "semantic_hash": ""
   },
   "site/src/data/routes.ts": {
-    "mtime": 1794703884.867494,
-    "seen": 1794703952.909576,
-    "ast_hash": "a63b324f6e2360c95d411d6ccf4642a7",
+    "mtime": 1796495663.6401699,
+    "seen": 1796496600.794539,
+    "ast_hash": "fd9694ad9de92fccfa3cb0ba140a6bf6",
     "semantic_hash": ""
   },
   "site/tsconfig.json": {
@@ -2028,9 +2028,9 @@
     "semantic_hash": ""
   },
   "site/src/pages.tsx": {
-    "mtime": 1796494682.309604,
-    "seen": 1796494787.2475538,
-    "ast_hash": "47a305687764db4edfde0234b23bcf5b",
+    "mtime": 1796495663.052411,
+    "seen": 1796496600.8049822,
+    "ast_hash": "221ca008ca4fc69ebc702358f8317505",
     "semantic_hash": ""
   },
   "site/src/render.tsx": {
@@ -2766,15 +2766,15 @@
     "semantic_hash": ""
   },
   "frontend/src/legal/LegalDocument.tsx": {
-    "mtime": 1794703882.9685519,
-    "seen": 1794703952.8460886,
-    "ast_hash": "79d8d3045d5d87c7f57da45a16247b9e",
+    "mtime": 1796495703.5743227,
+    "seen": 1796496600.612654,
+    "ast_hash": "34dd7a5e8a0cb4ffbbdd9c3340f012fc",
     "semantic_hash": ""
   },
   "site/tests/legal.test.mjs": {
-    "mtime": 1794703942.5864525,
-    "seen": 1794704047.0217102,
-    "ast_hash": "e4ab6ffba7bb514b2a13db8e55da95f3",
+    "mtime": 1796495664.2174864,
+    "seen": 1796496600.8189883,
+    "ast_hash": "8549706fbfb8b6f7829cb79debd2f658",
     "semantic_hash": ""
   },
   "backend/apps/billing/__init__.py": {
@@ -3255,6 +3255,12 @@
     "mtime": 1796487949.5550573,
     "seen": 1796488034.460267,
     "ast_hash": "d7000f6ac4417d78f8e40529df942f6b",
+    "semantic_hash": ""
+  },
+  "frontend/src/legal/LegalReview.tsx": {
+    "mtime": 1796495660.6783233,
+    "seen": 1796496600.612654,
+    "ast_hash": "ed8df5bc76f0eae41d839281ed4fd00d",
     "semantic_hash": ""
   },
   "frontend/package-lock.json": {
