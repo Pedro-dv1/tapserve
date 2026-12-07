@@ -84,9 +84,9 @@
     "semantic_hash": ""
   },
   "backend/apps/access/views.py": {
-    "mtime": 1796659556.4052346,
-    "seen": 1796659682.8407853,
-    "ast_hash": "fe09b52b5935b1431cdf845a7c9835f6",
+    "mtime": 1796663332.844437,
+    "seen": 1796663397.1375988,
+    "ast_hash": "83b7f15b30c6e60c967ca017b298bd25",
     "semantic_hash": ""
   },
   "backend/apps/catalog/__init__.py": {
@@ -672,10 +672,10 @@
     "semantic_hash": "d41d8cd98f00b204e9800998ecf8427e"
   },
   "backend/config/asgi.py": {
-    "mtime": 1791323373.5556345,
-    "seen": 1794070085.0384665,
-    "ast_hash": "f152913a5be417c08d6fc5dc89c47ce7",
-    "semantic_hash": "f152913a5be417c08d6fc5dc89c47ce7"
+    "mtime": 1796663334.7049215,
+    "seen": 1796663397.6111884,
+    "ast_hash": "905029fd4c2a5aea3218d1bbd75cf3cf",
+    "semantic_hash": ""
   },
   "backend/config/settings/__init__.py": {
     "mtime": 1791315956.1388593,

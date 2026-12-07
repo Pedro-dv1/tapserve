@@ -1,7 +1,7 @@
 # Graph Report - tapserve  (2026-12-07)
 
 ## Corpus Check
-- 446 files · ~273,288 words
+- 446 files · ~273,295 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 30 file(s) not represented in the graph (top: .css 13, .example 8, (none) 4)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `fa00507a`
+- Built from commit: `e903dc06`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -175,10 +175,10 @@
   docs/RELEASE/AUDITORIA_TECNICA.md → backend/apps/identity/permissions.py
 - `Funcionalidades e alegações comerciais` --references--> `Company`  [INFERRED]
   docs/site/LEGAL_AUDIT.md → backend/apps/organizations/models.py
-- `9. Asaas — cobrança física, assinatura futura e eventos` --references--> `subscription()`  [INFERRED]
-  TAPSERVE_SUPERPROMPT_CODEX_2026-11-23.md → backend/tests/test_saas_billing.py
 - `Demonstração fiel e isolada` --references--> `ProductImage()`  [INFERRED]
   site/README.md → frontend/src/components/Interface.tsx
+- `9. Asaas — cobrança física, assinatura futura e eventos` --references--> `subscription()`  [INFERRED]
+  TAPSERVE_SUPERPROMPT_CODEX_2026-11-23.md → backend/tests/test_saas_billing.py
 - `Auditoria visual e funcional concluída` --references--> `decode()`  [INFERRED]
   docs/site/REFINAMENTO_FINAL_LANDING_2026-11-13.md → frontend/src/features/staff/SectorAssignments.tsx
 
@@ -637,7 +637,7 @@ Nodes (9): upload(), google(), provider(), number(), token(), rotated(), upload(
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `Company` connect `Company` to `billing/views.py`, `identity/platform.py`, `AuditEvent`, `demo.py`, `Conflict`, `Auditoria jurídica e de dados — TapServe`, `pytest`, `payments.py`, `test_commerce.py`, `test_saas_billing.py`, `test_activation_codes.py`?**
-  _High betweenness centrality (0.316) - this node is a cross-community bridge._
+  _High betweenness centrality (0.302) - this node is a cross-community bridge._
 - **Are the 4 inferred relationships involving `post_with_csrf()` (e.g. with `scenario()` and `scenario()`) actually correct?**
   _`post_with_csrf()` has 4 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `./tsconfig.json`, `Validated WEBP product image API`, `Staff-declared external receipt and reversal` to the rest of the system?**
@@ -645,7 +645,7 @@ _Questions this graph is uniquely positioned to answer:_
 - **Should `Checklist por cena (29 itens)` be split into smaller, more focused modules?**
   _Cohesion score 0.05714285714285714 - nodes in this community are weakly interconnected._
 - **Why does `Funcionalidades e alegações comerciais` connect `Auditoria jurídica e de dados — TapServe` to `Company`?**
-  _High betweenness centrality (0.309) - this node is a cross-community bridge._
+  _High betweenness centrality (0.298) - this node is a cross-community bridge._
 - **Are the 85 inferred relationships involving `AuditEvent` (e.g. with `_decide_admission()` and `NfcAuthorizeView`) actually correct?**
   _`AuditEvent` has 85 INFERRED edges - model-reasoned connections that need verification._
 - **Should `post_with_csrf` be split into smaller, more focused modules?**

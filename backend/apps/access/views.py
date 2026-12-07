@@ -61,7 +61,9 @@ class PointListView(CookieMutationAPIView):
         query.is_valid(raise_exception=True)
         points = filter_points(ServicePoint.objects.filter(unit=request.auth.staff.unit), query.validated_data)
         pager = PageNumberPagination()
-        page = pager.paginate_queryset(points.order_by("name", "id"), request)
+        page: list[ServicePoint] | None = pager.paginate_queryset(
+            points.order_by("name", "id"), request
+        )
         return pager.get_paginated_response(PointOutput(page, many=True).data)
 
     @extend_schema(request=PointInput, responses={201: PointOutput})
