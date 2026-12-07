@@ -32,7 +32,7 @@ def invalidate_admissions(point_ids, session_id=None):
     return admissions.update(status="REVOKED")
 
 
-def admission_for(point, browser_digest, session):
+def admission_for(point, browser_digest, session, *, tag=None):
     """Caller holds point then session locks, matching exchange/close."""
     now = timezone.now()
     DeviceAdmission.objects.filter(
@@ -51,7 +51,9 @@ def admission_for(point, browser_digest, session):
         if admission.status == "REJECTED":
             raise PermissionDenied("A solicitação foi recusada ou revogada. Peça ajuda à equipe.")
         if admission.status in {"PENDING", "APPROVED"}:
-            if admission.session_id is None or admission.session_id == getattr(session, "id", None):
+            if admission.tag_id == getattr(tag, "pk", None) and (
+                admission.session_id is None or admission.session_id == getattr(session, "id", None)
+            ):
                 return admission
     DeviceAdmission.objects.filter(
         point=point, browser_digest=browser_digest, status__in=["PENDING", "APPROVED"]
@@ -63,6 +65,7 @@ def admission_for(point, browser_digest, session):
         raise Conflict("Há muitas solicitações pendentes. Peça ajuda à equipe.")
     admission = DeviceAdmission.objects.create(
         point=point,
+        tag=tag,
         session=session,
         browser_digest=browser_digest,
         point_token_version=point.token_version,
@@ -155,7 +158,7 @@ class AdmissionClaimView(CookieMutationAPIView):
         if not isinstance(nonce, str):
             raise NotFound()
         admission = (
-            DeviceAdmission.objects.select_related("point")
+            DeviceAdmission.objects.select_related("point", "tag")
             .filter(
                 id=identifier,
                 browser_digest=digest(nonce),
@@ -167,8 +170,10 @@ class AdmissionClaimView(CookieMutationAPIView):
         )
         if admission is None:
             raise NotFound()
+        source = admission.tag or admission.point
         device, token = exchange(
-            request._request, cipher().decrypt(bytes(admission.point.token_ciphertext)).decode()
+            request._request, cipher().decrypt(bytes(source.token_ciphertext)).decode(),
+            expected_point=admission.point_id,
         )
         if not isinstance(device, DeviceAccess):
             raise Conflict()

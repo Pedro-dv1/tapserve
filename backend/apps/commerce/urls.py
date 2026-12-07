@@ -1,4 +1,4 @@
-from django.urls import path
+from common.registration_mode import commercial_path as path
 
 from . import owner, platform, shipping
 

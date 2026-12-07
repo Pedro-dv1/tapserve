@@ -21,6 +21,35 @@ class OwnerRegistration(models.Model):
         constraints = [models.UniqueConstraint(Lower("email"), name="owner_email_unique")]
 
 
+class ActivationCode(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    digest = models.CharField(max_length=64, unique=True)
+    suffix = models.CharField(max_length=4)
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField(null=True)
+    used_at = models.DateTimeField(null=True)
+    revoked_at = models.DateTimeField(null=True)
+    company = models.OneToOneField("organizations.Company", null=True, on_delete=models.PROTECT)
+    used_by = models.OneToOneField(
+        settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT,
+        related_name="redeemed_activation_code",
+    )
+    created_by = models.ForeignKey("identity.PlatformOperator", on_delete=models.PROTECT)
+    notes = models.CharField(max_length=300, blank=True, default="")
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(used_at__isnull=True, company__isnull=True, used_by__isnull=True)
+                    | models.Q(used_at__isnull=False, company__isnull=False, used_by__isnull=False,
+                               revoked_at__isnull=True)
+                ),
+                name="activation_code_consistent_use",
+            ),
+        ]
+
+
 class GoogleIdentity(models.Model):
     owner = models.OneToOneField(OwnerRegistration, on_delete=models.PROTECT)
     subject = models.CharField(max_length=255, unique=True)

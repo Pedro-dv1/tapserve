@@ -8,7 +8,6 @@ import logging
 import re
 import secrets
 import time
-import uuid
 from datetime import timedelta
 from http.client import HTTPException
 from urllib.error import HTTPError
@@ -19,6 +18,7 @@ from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 from django.conf import settings
+from django.contrib.auth.hashers import make_password
 from django.core.cache import cache
 from django.db import IntegrityError, transaction
 from django.http import HttpResponseRedirect
@@ -39,16 +39,21 @@ from apps.identity.mfa import challenge_data, session_verified
 from apps.identity.models import AuditEvent, MfaChallenge
 from apps.identity.views import context_data
 from common.api import CookieMutationAPIView
+from common.registration_mode import activation_code_mode
 
 from .accounts import (
     TERMS_REQUIRED,
+    ActivationDetailsInput,
     ContactInput,
     User,
+    activate_owner,
     allow_request,
+    create_registration,
     sign_in_owner,
     signup_enabled,
     validated,
 )
+from .activation import lock_available_code
 from .models import GoogleCredentialChallenge, GoogleIdentity, OwnerRegistration
 
 AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
@@ -266,6 +271,10 @@ class CredentialInput(serializers.Serializer):
 
 class CompleteInput(ContactInput):
     accepted = serializers.BooleanField(error_messages={"required": TERMS_REQUIRED})
+
+
+class ActivationCompleteInput(CompleteInput, ActivationDetailsInput):
+    pass
 
 
 def signed_owner(request):
@@ -586,7 +595,7 @@ class GoogleCallbackView(GoogleEndpoint):
 
 class GoogleResumeView(GoogleEndpoint):
     def get(self, request):
-        if profile := recent(request.session, "google_pending"):
+        if configured() and signup_enabled() and (profile := recent(request.session, "google_pending")):
             return Response({"profile": {"email": profile["email"], "name": profile["name"]}})
         if not recent(request.session, "google_resume"):
             raise PermissionDenied()
@@ -610,39 +619,38 @@ class GoogleResumeView(GoogleEndpoint):
         if not configured() or not signup_enabled():
             raise PermissionDenied()
         allow_request(request, "google-complete")
-        data = validated(CompleteInput, request)
         profile = recent(request.session, "google_pending")
-        if not profile:
+        if not profile or not profile["authoritative"]:
             raise PermissionDenied()
+        by_code = activation_code_mode()
+        data = validated(ActivationCompleteInput if by_code else CompleteInput, request)
         if not data["accepted"]:
             raise ValidationError({"accepted": TERMS_REQUIRED})
         email = profile["email"]
         try:
             with transaction.atomic():
+                # ASVS V2/V8: the server-verified identity and locked invitation must both succeed.
+                if by_code:
+                    code = lock_available_code(data["activation_code"])
                 if (
                     User.objects.filter(email__iexact=email).exists()
                     or OwnerRegistration.objects.filter(email__iexact=email).exists()
                 ):
                     raise IntegrityError()
-                user = User.objects.create_user(
-                    username=f"owner-{uuid.uuid4().hex}",
-                    email=email,
+                owner = create_registration(
+                    {"email": email, "name": data.get("name", profile["name"]), "phone": data.get("phone", "")},
+                    make_password(None), active=True,
                 )
-                owner = OwnerRegistration.objects.create(
-                    user=user,
-                    email=email,
-                    name=data.get("name", profile["name"]),
-                    phone=data.get("phone", ""),
-                    verified_at=timezone.now(),
-                    terms_version=settings.SAAS_TERMS_VERSION,
-                    privacy_version=settings.SAAS_PRIVACY_VERSION,
-                )
+                owner.verified_at = timezone.now()
+                owner.save(update_fields=["verified_at"])
                 GoogleIdentity.objects.create(
                     owner=owner,
                     subject=profile["subject"],
                     provider_email=email,
                     last_authenticated_at=timezone.now(),
                 )
+                if by_code:
+                    activate_owner(code, owner, data["company"])
         except IntegrityError as error:
             raise ValidationError(
                 {"email": "Já existe uma conta para este e-mail. Entre com sua senha."}

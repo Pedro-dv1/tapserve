@@ -109,6 +109,7 @@ export default function SessionSettlement({ sessionId, pointId, context, revisio
     {restored.error && <ErrorState message={restored.error} />}{error && <ErrorState message={error} retry={() => setReload(value => value + 1)} />}{message && <p role="status">{message}</p>}
     {pending && <div role="status"><p>Há uma operação com confirmação pendente. Confira o resultado antes de registrar outra.</p><div className="actions"><button disabled={busy} onClick={() => { void reconcile(); }}>Conferir resultado</button><button className="secondary" disabled={busy} onClick={() => { void send(pending, true).catch(() => {}); }}>Repetir a mesma operação</button></div></div>}
     {data ? <>
+      <a href={`/staff/receipt/${sessionId}`} target="_blank" rel="noopener">Imprimir conta</a>
       <p>{data.declaration_notice}</p><p>Consumo: <strong>{displayMoney(data.consumption_total)}</strong> · Recebimento declarado: <strong>{displayMoney(data.declared_received)}</strong></p><p>Saldo operacional: <strong>{displayMoney(data.remaining)}</strong></p>
       {data.outstanding_items > 0 && <p role="status">{data.outstanding_items} itens ainda precisam ser entregues ou cancelados antes do encerramento.</p>}
       {data.pending_calls > 0 && <p>{data.pending_calls} chamados pendentes serão encerrados junto com este atendimento.</p>}

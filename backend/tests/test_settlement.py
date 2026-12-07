@@ -105,6 +105,16 @@ def test_complete_closure_and_next_party_never_share_history(
     point_data, catalog_data, identity_data
 ):
     old_client, admin, session = open_session(point_data, catalog_data, identity_data)
+    statement_url = f"/api/v1/staff/sessions/{session.id}/statement/"
+    assert admin.get(statement_url).status_code == 200
+    for staff in identity_data[3]:
+        staff.permissions.set(staff.role.suggested_permissions.all())
+        foreign_client = Client(enforce_csrf_checks=True)
+        assert post_with_csrf(foreign_client, "/api/v1/staff/login/", {
+            "company": staff.unit.company.slug, "unit": staff.unit.slug,
+            "login_code": staff.login_code, "pin": "123456",
+        }).status_code == 200
+        assert foreign_client.get(statement_url).status_code == 404
     first_participant = SessionParticipant.objects.get(session=session)
     called = post_with_csrf(
         old_client,

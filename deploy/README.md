@@ -25,7 +25,9 @@ O aplicativo permanece monólito Django/DRF/Channels, sem Redis. Cada processo t
 |---|---|
 | `production.env.example` | Parâmetros obrigatórios; placeholders precisam ser substituídos pelo secret manager. O arquivo real fica fora do release/repositório. |
 | `tapserve@.service` | Dois processos ASGI supervisionados por systemd, executados por usuário dedicado sem privilégios; instâncias 8010/8011. Não executa migrações no startup. |
-| `ops/billing/tapserve-billing.service` e `.timer` | Execução periódica de `run_billing`. Use o mesmo arquivo de ambiente da API e monitore o último término bem-sucedido. |
+| `ops/billing/tapserve-billing.service` e `.timer` | Execução periódica de `run_billing`. Use o mesmo arquivo de ambiente da API. Em `ACTIVATION_CODE`, o worker envia apenas e-mails de conta. |
+
+O [guia de ativação por código](../docs/ATIVACAO_POR_CODIGO.md) descreve as configurações, a migração e a conferência dos contratos externos antes de habilitar a modalidade temporária.
 | `nginx.conf.example` | HTTPS/WSS público e TLS até o upstream; headers sanitizados; limites separados para bootstrap/health; logs sem URI/query/Referer/cookies. |
 | `postgresql-roles.sql.example` | Papéis de owner, migrator e runtime separados; executar somente após revisão pelo DBA, nunca como parte do startup. |
 | `s3-policy.json.example` | Política mínima de objetos nos prefixos reais `products/` e `logos/`; substituir bucket e usar role de workload. |

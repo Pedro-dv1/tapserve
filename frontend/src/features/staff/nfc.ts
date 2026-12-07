@@ -1,6 +1,6 @@
 export type Reading = { serialNumber: string; message: { records: { recordType: string; data: DataView }[] } };
 export type NfcReader = {
-  write: (message: { records: { recordType: 'url'; data: string }[] }, options: { signal: AbortSignal }) => Promise<void>;
+  write: (message: { records: { recordType: 'url'; data: string }[] }, options: { signal: AbortSignal; overwrite?: boolean }) => Promise<void>;
   scan: (options: { signal: AbortSignal }) => Promise<void>;
   makeReadOnly?: (options: { signal: AbortSignal }) => Promise<void>;
   onreading: ((event: Reading) => void) | null;
@@ -23,11 +23,11 @@ export function nfcError(error: unknown): string {
   return error instanceof Error ? error.message : 'Falha na operação NFC. O estado físico não foi confirmado.';
 }
 
-export function writeTag(reader: NfcReader, url: string, signal: AbortSignal) {
-  return reader.write({ records: [{ recordType: 'url', data: url }] }, { signal });
+export function writeTag(reader: NfcReader, url: string, signal: AbortSignal, overwrite?: boolean) {
+  return reader.write({ records: [{ recordType: 'url', data: url }] }, { signal, ...(overwrite === undefined ? {} : { overwrite }) });
 }
 
-export function verifyTag(reader: NfcReader, url: string, signal: AbortSignal): Promise<void> {
+export function readTag(reader: NfcReader, signal: AbortSignal): Promise<{ urls: string[]; singleUrl: string | null }> {
   return new Promise((resolve, reject) => {
     const cleanup = () => { reader.onreading = null; reader.onreadingerror = null; signal.removeEventListener('abort', aborted); };
     const aborted = () => { cleanup(); reject(new DOMException('Cancelado', 'AbortError')); };
@@ -35,13 +35,20 @@ export function verifyTag(reader: NfcReader, url: string, signal: AbortSignal): 
     signal.addEventListener('abort', aborted, { once: true });
     reader.onreading = event => {
       const records = event.message.records;
-      const matches = records.length === 1 && records[0]?.recordType === 'url' && new TextDecoder().decode(records[0].data) === url;
+      const urls = records.slice(0, 10).filter(record => record.recordType === 'url' && record.data && record.data.byteLength <= 500)
+        .map(record => new TextDecoder().decode(record.data));
       cleanup();
-      if (matches) resolve(); else reject(new Error('O conteúdo lido não corresponde ao link deste ponto. Grave e verifique novamente.'));
+      resolve({ urls, singleUrl: records.length === 1 ? urls[0] ?? null : null });
     };
     reader.onreadingerror = () => { cleanup(); reject(new Error('Tag ilegível ou incompatível. Tente aproximá-la novamente.')); };
     void reader.scan({ signal }).catch(error => { cleanup(); reject(error); });
   });
+}
+
+export async function verifyTag(reader: NfcReader, url: string, signal: AbortSignal): Promise<void> {
+  if ((await readTag(reader, signal)).singleUrl !== url) {
+    throw new Error('O conteúdo lido não corresponde ao link deste ponto. Grave e verifique novamente.');
+  }
 }
 
 export async function lockTag(reader: NfcReader, url: string, signal: AbortSignal) {

@@ -21,6 +21,7 @@ const StaffOrders = lazy(() => import('./StaffOrders'));
 const StaffCalls = lazy(() => import('./StaffCalls'));
 const Production = lazy(() => import('./Production'));
 const OrderPolicy = lazy(() => import('./OrderPolicy'));
+const SalesReport = lazy(() => import('./SalesReport'));
 
 export default function StaffScreen() {
   const [context, setContext] = useState<StaffContext | null>(null);
@@ -33,11 +34,13 @@ export default function StaffScreen() {
   useEffect(() => {
     if (path === '/staff/login') return;
     const controller = new AbortController(); let inFlight = false;
+    let awaitingActivation = false;
     function verify() {
       if (inFlight || document.visibilityState === 'hidden') return;
       inFlight = true;
       void request('/api/v1/staff/me/', 'GET', undefined, controller.signal).then(decodeContext).then(value => {
         if (controller.signal.aborted) return;
+        awaitingActivation = value.financial_access === true && value.operation_access === false;
         if (!value.financial_access) {
           setContext(null);
           setError('O acesso depende da regularização da assinatura.');
@@ -57,9 +60,10 @@ export default function StaffScreen() {
       verify();
     }
     void verify();
+    const activationCheck = window.setInterval(() => { if (awaitingActivation) verify(); }, 10000);
     window.addEventListener('pageshow', restore);
     document.addEventListener('visibilitychange', verify);
-    return () => { controller.abort(); window.removeEventListener('pageshow', restore); document.removeEventListener('visibilitychange', verify); };
+    return () => { controller.abort(); window.clearInterval(activationCheck); window.removeEventListener('pageshow', restore); document.removeEventListener('visibilitychange', verify); };
 
   }, [attempt, path]);
   async function leave() {
@@ -79,8 +83,8 @@ export default function StaffScreen() {
   return <OrderAttentionProvider key={`${context.unit_id}:${context.staff.id}`} context={context}><Layout context={context} pages={pages} current={current} busy={busy} leave={() => { void leave(); }}>
     {error && <ErrorState message={error} />}
     <Suspense fallback={<LoadingSkeleton variant={loadingVariant} />}>
-      {area === 'resumo' || area === 'assinatura' ? <AdminBilling area={area} /> : area === 'orders' ? <StaffOrders context={context} /> : area === 'calls' ? <StaffCalls context={context} /> : area === 'more' ? <section><h1>Mais</h1><nav className="staff-more-links" aria-label="Outras áreas autorizadas">{pages.filter(page => !['/staff/operation', '/staff/orders', '/staff/calls'].includes(page.href)).map(page => <a href={page.href} key={page.href}><Icon name={page.icon} />{page.label}<Icon name="chevron" /></a>)}</nav>{pages.every(page => ['/staff/operation', '/staff/orders', '/staff/calls'].includes(page.href)) && <p>Nenhuma função secundária disponível para seu acesso.</p>}</section> : area === 'operation' ? <Operation context={context} /> : area === 'production' ? <Production /> : area === 'menu' ? <CatalogManagement context={context} /> : area === 'points' ? <PointManagement context={context} /> : area === 'settings' ? <OrderPolicy /> : area === 'staff' ? <StaffManagement context={context} /> : <section><h1>Área indisponível</h1><p>Esta página não está disponível para seu acesso. Selecione uma Área no menu da unidade.</p></section>}
-      {context.staff.role === 'OWNER' && context.auth_strength === 'password' && <PhysicalOrders bar />}
+      {area === 'resumo' || area === 'assinatura' ? <AdminBilling area={area} context={context} /> : area === 'orders' ? <StaffOrders context={context} /> : area === 'calls' ? <StaffCalls context={context} /> : area === 'more' ? <section><h1>Mais</h1><nav className="staff-more-links" aria-label="Outras áreas autorizadas">{pages.filter(page => !['/staff/operation', '/staff/orders', '/staff/calls'].includes(page.href)).map(page => <a href={page.href} key={page.href}><Icon name={page.icon} />{page.label}<Icon name="chevron" /></a>)}</nav>{pages.every(page => ['/staff/operation', '/staff/orders', '/staff/calls'].includes(page.href)) && <p>Nenhuma função secundária disponível para seu acesso.</p>}</section> : area === 'operation' ? <Operation context={context} /> : area === 'production' ? <Production /> : area === 'menu' ? <CatalogManagement context={context} /> : area === 'points' ? <PointManagement context={context} /> : area === 'settings' ? <OrderPolicy /> : area === 'reports' ? <SalesReport /> : area === 'staff' ? <StaffManagement context={context} /> : <section><h1>Área indisponível</h1><p>Esta página não está disponível para seu acesso. Selecione uma Área no menu da unidade.</p></section>}
+      {!context.activation_code && context.staff.role === 'OWNER' && context.auth_strength === 'password' && <PhysicalOrders bar />}
     </Suspense>
   </Layout></OrderAttentionProvider>;
 }

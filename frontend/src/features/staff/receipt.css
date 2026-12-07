@@ -1,0 +1,18 @@
+.session-receipt { margin: 1rem auto; padding: .75rem; max-width: 52rem; overflow-wrap: anywhere; }
+.session-receipt table { width: 100%; border-collapse: collapse; text-align: left; }
+.session-receipt :is(td, th) { border-bottom: 1px solid #aaa; padding: .25em; vertical-align: top; }
+.session-receipt :is(td, th):last-child { text-align: right; white-space: nowrap; }
+.session-receipt :is(h1, h2) { font-size: 1.2em; }
+.session-receipt ul { padding-inline-start: 1.1em; }
+.session-receipt dl div, .receipt-controls { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; }
+.session-receipt dd { margin: 0; font-weight: 700; white-space: nowrap; }
+.receipt-controls { flex-wrap: wrap; }
+
+@media print {
+  @page { margin: 3mm; }
+  .session-receipt { max-width: none; margin: 0; padding: 0; color: #000; background: #fff; font: 11pt/1.35 sans-serif; }
+  .session-receipt.paper-58 { width: 48mm; font-size: 8pt; }
+  .session-receipt.paper-80 { width: 70mm; font-size: 9pt; }
+  .session-receipt :is(header, tr, dl) { break-inside: avoid; }
+  .receipt-controls { display: none; }
+}

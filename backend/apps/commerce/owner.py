@@ -130,6 +130,7 @@ class OrdersView(CommerceOwner):
                     .values("id", "name")
                 ),
                 "contract": {
+                    "digital_pilot": contract.digital_pilot,
                     "first_due": contract.first_due,
                     "sync_state": contract.sync_state,
                     "method": contract.subscription.method,

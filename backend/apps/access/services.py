@@ -9,7 +9,7 @@ from cryptography.fernet import Fernet, MultiFernet
 from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.db.models import CharField, F, Q, Value
-from django.db.models.functions import Cast, Concat
+from django.db.models.functions import Cast, Concat, Lower
 from django.utils import timezone
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 
@@ -19,8 +19,10 @@ from apps.identity.services import rate_limit
 from apps.organizations.models import Unit
 from common.idempotency import Conflict, remember, replay
 from common.network import client_address
+from common.registration_mode import activation_code_mode
 
 from .models import DeviceAccess, DeviceAdmission, ServicePoint
+from .serializers import MAX_POINT_BATCH, PointOutput
 
 
 def digest(token: str) -> str:
@@ -32,10 +34,14 @@ def cipher() -> MultiFernet:
 
 
 def point_url(point: ServicePoint) -> str:
+    return capability_url(point.token_ciphertext)
+
+
+def capability_url(token_ciphertext) -> str:
     return (
         settings.PUBLIC_APP_ORIGIN
         + "/a/"
-        + cipher().decrypt(bytes(point.token_ciphertext)).decode()
+        + cipher().decrypt(bytes(token_ciphertext)).decode()
     )
 
 
@@ -149,68 +155,114 @@ def create_point_record(**fields):
 
 
 @transaction.atomic
-def create_point(identity, data: dict):
+def create_point(identity, data: dict, *, batch=False):
     require_permission(identity, "MANAGE_SERVICE_POINTS")
     from apps.billing.entitlements import lock_managed_company, require_capacity
 
     company_id = identity.staff.unit.company_id
     lock_managed_company(company_id)
-    Unit.objects.select_for_update().get(id=identity.staff.unit_id)
-    previous = replay(
-        str(identity.staff.id),
-        "CREATE_POINT",
-        str(identity.staff.unit_id),
-        data["idempotency_key"],
-        data,
-    )
+    # ASVS V8: lock the authenticated staff member's active unit, never a caller-supplied ID.
+    unit = Unit.objects.select_for_update(of=("self",)).filter(
+        pk=identity.staff.unit_id, active=True, company__active=True,
+    ).first()
+    if unit is None:
+        raise NotFound()
+    actor, resource = str(identity.staff.id), str(unit.pk)
+    action = "CREATE_POINT_BATCH" if batch else "CREATE_POINT"
+    previous = replay(actor, action, resource, data["idempotency_key"], data)
     if previous:
         return previous.response
-    require_capacity(company_id, "tables" if data["type"] == "TABLE" else None)
+    rows = batch_point_rows(data) if batch else [data]
+    require_capacity(
+        company_id, "tables" if rows[0]["type"] == "TABLE" else None, quantity=len(rows),
+    )
+    if batch:
+        check_point_duplicates(unit, rows)
+    points = create_unit_points(unit, rows)
+    AuditEvent.objects.bulk_create([
+        AuditEvent(unit=unit, staff=identity.staff, action="POINT_CREATED", resource_id=str(point.id))
+        for point in points
+    ])
+    response = {"points": PointOutput(points, many=True).data} if batch else dict(PointOutput(points[0]).data)
+    remember(unit, actor, action, resource, data["idempotency_key"], data, response, 201)
+    return response
+
+
+def batch_point_rows(data):
+    return [
+        {**data, "type": "TABLE", "number": number,
+         "name": f"{data['prefix']} {number:02d}", "nfc_enabled": True}
+        for number in range(data["start"], data["start"] + data["quantity"])
+    ]
+
+
+def check_point_duplicates(unit, rows):
+    names = [row["name"].lower() for row in rows if row["name"]]
+    numbers = [row["number"] for row in rows if row.get("number") is not None]
+    duplicates = list(ServicePoint.objects.filter(unit=unit).annotate(
+        normalized=Lower("name"),
+    ).filter(Q(normalized__in=names) | Q(number__in=numbers)).values_list("name", "number")[:MAX_POINT_BATCH])
+    if duplicates:
+        conflicts = ", ".join(f"{number} ({name})" if number and name else str(number or name) for name, number in duplicates)
+        raise Conflict(f"Já existem pontos com o nome ou a numeração informados: {conflicts}.")
+
+
+def filter_points(points, query):
+    if search := query["search"]:
+        matches = Q(name__icontains=search)
+        number = search.lower().removeprefix("mesa ").strip()
+        if number.isascii() and number.isdigit() and len(number) <= 6:
+            matches |= Q(number=int(number))
+        points = points.filter(matches)
+    if "active" in query:
+        points = points.filter(active=query["active"] == "true")
+    return points
+
+
+def create_unit_points(unit, rows):
     from apps.catalog.models import Menu
 
+    menus = Menu.objects.filter(unit=unit, active=True)
     menu = None
-    if "menu" in data:
-        menu = Menu.objects.filter(id=data["menu"], unit=identity.staff.unit, active=True).first()
+    if "menu" in rows[0]:
+        menu = menus.filter(pk=rows[0]["menu"]).first()
         if menu is None:
             raise ValidationError({"menu": "Selecione um cardápio ativo desta unidade."})
     else:
-        candidates = list(
-            Menu.objects.filter(unit=identity.staff.unit, active=True).order_by("id")[:2]
-        )
+        candidates = list(menus.order_by("id")[:2])
         if len(candidates) == 1:
             menu = candidates[0]
-        elif candidates:
-            raise ValidationError({"menu": "Selecione o cardápio deste ponto."})
     try:
         with transaction.atomic():
-            point = create_point_record(
-                unit=identity.staff.unit,
-                menu=menu,
-                number=data.get("number"),
-                name=data["name"],
-                type=data["type"],
-                nfc_enabled=data["nfc_enabled"],
-                qr_enabled=data["qr_enabled"],
-            )
+            return [
+                create_point_record(
+                    unit=unit, menu=menu, number=row.get("number"), name=row["name"],
+                    type=row["type"], active=row.get("active", True),
+                    nfc_enabled=row["nfc_enabled"], qr_enabled=row["qr_enabled"],
+                ) for row in rows
+            ]
     except IntegrityError as error:
         raise ValidationError({"number": "Número já cadastrado nesta unidade."}) from error
-    from .serializers import PointOutput
 
-    response = dict(PointOutput(point).data)
-    remember(
-        identity.staff.unit,
-        str(identity.staff.id),
-        "CREATE_POINT",
-        str(identity.staff.unit_id),
-        data["idempotency_key"],
-        data,
-        response,
-        201,
+
+def usable_tag(point, tag_id):
+    from apps.commerce.models import Tag
+    from apps.commerce.services import CLEARED, READY
+
+    if not point.access_enabled or not point.nfc_enabled:
+        return False
+    tags = Tag.objects.filter(
+        pk=tag_id, point=point, revoked_at=None, state__in=READY,
     )
-    AuditEvent.objects.create(
-        unit=point.unit, staff=identity.staff, action="POINT_CREATED", resource_id=str(point.id)
-    )
-    return response
+    if activation_code_mode():
+        return tags.filter(
+            Q(operational_company_id=point.unit.company_id)
+            | Q(operational_company__isnull=True, shipment__unit_id=point.unit_id),
+        ).exists()
+    return tags.filter(
+        Q(shipment__accepted_at__isnull=False) | Q(shipment__delivered_at__isnull=False),
+        shipment__disputed_at__isnull=True, shipment__order__financial_state__in=CLEARED,
+    ).exists()
 
 
 def active_device(token: str | None):
@@ -233,23 +285,20 @@ def active_device(token: str | None):
         return None
     from apps.billing.entitlements import operation_restricted
     from apps.commerce.models import Contract
-    from apps.commerce.services import CLEARED, READY
 
     if operation_restricted(device.point.unit):
         return None
-    if device.tag_id or (
-        device.point.type == "TABLE"
+    if device.tag_id:
+        if not usable_tag(device.point, device.tag_id):
+            return None
+    elif activation_code_mode():
+        if not device.point.access_enabled or not (device.point.qr_enabled or device.point.nfc_enabled):
+            return None
+    elif (
+        (not device.point.qr_enabled or not device.point.access_enabled)
         and Contract.objects.filter(subscription__company_id=device.point.unit.company_id).exists()
     ):
-        from apps.commerce.models import Tag
-
-        delivered = Q(shipment__accepted_at__isnull=False) | Q(shipment__delivered_at__isnull=False)
-        if not device.point.access_enabled or not device.point.nfc_enabled or not Tag.objects.filter(
-            delivered,
-            pk=device.tag_id, point=device.point, revoked_at=None, state__in=READY,
-            shipment__disputed_at__isnull=True, shipment__order__financial_state__in=CLEARED,
-        ).exists():
-            return None
+        return None
     if device.session is not None and device.session.status not in {
         "OPEN",
         "CHECK_REQUESTED",
@@ -300,14 +349,14 @@ def reclaim_idle_devices(point, session):
     return count
 
 
-def exchange(request, token: str):
+def exchange(request, token: str, *, expected_point=None):
     rate_limit("access-ip:" + client_address(request), 30)
     rate_limit("access-point:" + digest(token), 30)
     browser = browser_nonce(request)
     if not isinstance(browser, str):
         raise PermissionDenied("Atualize a página.")
     from apps.commerce.models import Contract, Tag
-    from apps.commerce.services import CLEARED, READY
+    from apps.commerce.services import READY
 
     with transaction.atomic():
         hashed = digest(token)
@@ -324,19 +373,17 @@ def exchange(request, token: str):
             )
             .first()
         )
-        if point is None:
+        if point is None or (expected_point is not None and point.pk != expected_point):
             raise NotFound()
         from apps.billing.entitlements import require_operation
 
-        commercial = Contract.objects.filter(subscription__company_id=point.unit.company_id).exists()
-        if commercial and point.type == "TABLE" and (
-            not tag or not point.nfc_enabled
-            or not Tag.objects.filter(
-                                      Q(shipment__accepted_at__isnull=False) | Q(shipment__delivered_at__isnull=False),
-                                      pk=tag.pk, point=point, revoked_at=None, state__in=READY,
-                                      shipment__disputed_at__isnull=True,
-                                      shipment__order__financial_state__in=CLEARED).exists()
-        ):
+        by_code = activation_code_mode()
+        commercial = not by_code and Contract.objects.filter(
+            subscription__company_id=point.unit.company_id,
+        ).exists()
+        if tag and not usable_tag(point, tag.pk):
+            raise NotFound()
+        if commercial and not tag and not point.qr_enabled:
             raise NotFound()
         try:
             require_operation(point.unit.company_id, unit_id=point.unit_id, lock=False)
@@ -354,10 +401,13 @@ def exchange(request, token: str):
             ServiceSession.objects.select_for_update().get(id=link.session_id) if link else None
         )
         if session is not None and session.status not in OPEN_STATES:
-            raise Conflict()
+            raise Conflict("O atendimento desta mesa está sendo encerrado. Tente novamente em instantes.")
         existing = active_device(request.COOKIES.get(settings.DEVICE_COOKIE_NAME))
         if existing is not None and existing.point_id != point.id:
-            raise Conflict()
+            raise Conflict(
+                "Este navegador já está conectado a outra mesa. "
+                "Para abrir este link agora, use uma janela anônima ou outro navegador."
+            )
         recovered = (
             DeviceAccess.objects.filter(
                 point=point,
@@ -375,7 +425,7 @@ def exchange(request, token: str):
             if device.session_id is not None and (
                 session is None or device.session_id != session.id
             ):
-                raise Conflict()
+                raise Conflict("O atendimento desta mesa mudou. Leia o QR Code novamente em uma nova janela anônima.")
             if device.session_id is None and session is not None:
                 device.session = session
                 device.save(update_fields=["session"])
@@ -385,8 +435,8 @@ def exchange(request, token: str):
         from .admission import admission_for
 
         admission = None
-        if not tag:
-            admission = admission_for(point, digest(browser), session)
+        if not by_code and (not tag or tag.operational_company_id):
+            admission = admission_for(point, digest(browser), session, tag=tag)
             if admission.status != "APPROVED":
                 return admission, None
         authorized = DeviceAccess.objects.filter(
@@ -429,6 +479,20 @@ def change_point(identity, identifier, data):
     )
     if point is None:
         raise NotFound()
+    before = {"number": point.number, "name": point.name}
+    update_point(point, data)
+    AuditEvent.objects.create(
+        unit=point.unit,
+        staff=identity.staff,
+        action="POINT_UPDATED",
+        resource_id=str(point.id),
+        reason=data["reason"],
+        details={"before": before, "after": {"number": point.number, "name": point.name}},
+    )
+    return point
+
+
+def update_point(point, data):
     if "menu" in data and data["menu"] != point.menu_id:
         from apps.catalog.models import Menu
         from apps.orders.models import SessionPoint
@@ -444,7 +508,6 @@ def change_point(identity, identifier, data):
         )
     elif "menu" in data:
         data = {**data, "menu": point.menu}
-    before = {"number": point.number, "name": point.name}
     fields = (
         "number",
         "name",
@@ -471,14 +534,6 @@ def change_point(identity, identifier, data):
         from .admission import invalidate_admissions
 
         invalidate_admissions([point.id])
-    AuditEvent.objects.create(
-        unit=point.unit,
-        staff=identity.staff,
-        action="POINT_UPDATED",
-        resource_id=str(point.id),
-        reason=data["reason"],
-        details={"before": before, "after": {"number": point.number, "name": point.name}},
-    )
     from apps.orders.production import publish
 
     publish(None, "POINT_UPDATED", [], point=point)

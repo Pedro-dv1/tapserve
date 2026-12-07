@@ -55,6 +55,8 @@ def plan_price(plan, method):
 
 
 def reserve_attempt(staff, data):
+    from apps.commerce.services import PLANS, digital_pilot_enabled
+
     company_id = staff.unit.company_id
     with transaction.atomic():
         company = Company.objects.select_for_update().get(pk=company_id)
@@ -62,14 +64,13 @@ def reserve_attempt(staff, data):
         if not owner:
             raise PermissionDenied()
         if (
-            (settings.TAPSERVE_PHYSICAL_CHECKOUT_ENABLED or settings.ASAAS_ENVIRONMENT == "production")
+            (settings.TAPSERVE_PHYSICAL_CHECKOUT_ENABLED or digital_pilot_enabled()
+             or settings.ASAAS_ENVIRONMENT == "production")
             and data["plan"] != "INTERNAL_TEST"
             and not CheckoutSession.objects.filter(subscription__company=company).exists()
         ):
             raise PermissionDenied("Use a contratação com pedido de plaquinhas.")
         plan = Plan.objects.filter(code=data["plan"], active=True).first()
-        from apps.commerce.services import PLANS
-
         if data["plan"] in PLANS:
             raise ValidationError({"plan": "Use a contratação com pedido de plaquinhas."})
         if plan is None or (

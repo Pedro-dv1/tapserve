@@ -27,6 +27,7 @@ Os perfis locais isolados do launcher usam HTTP em loopback. Para homologar os p
 | Variável exata | Finalidade e origem | Ambiente, obrigatoriedade e efeito se ausente | Como testar |
 | --- | --- | --- | --- |
 | `TAPSERVE_PHYSICAL_CHECKOUT_ENABLED` | Ativa o novo checkout. Exemplo seguro `false`. | DEV/QA/prod, opcional. Desabilitada mantém o acesso aos fluxos existentes e o painel operacional. | Ativar em QA e conferir os três planos em `/contratar`. |
+| `TAPSERVE_DIGITAL_PILOT_ENABLED` | Adiciona contratação para a primeira unidade por QR Code e Pix mensal, com os planos comerciais existentes. | Padrão `false`. Restringir a ambiente isolado com Asaas Sandbox. O perfil de produção recusa `true`. | Registrar conta nova, confirmar e-mail, contratar, configurar cardápio e QR, publicar e esperar a criação da recorrência pelo worker. |
 | `SAAS_SELF_SERVICE_ENABLED`, `SAAS_TERMS_VERSION`, `SAAS_PRIVACY_VERSION` | Habilitação de cadastro e versões aprovadas dos documentos. | Todos, necessárias para abrir cadastro público. | Criar conta em QA e conferir o aceite registrado. |
 | `ASAAS_ENVIRONMENT` | `sandbox` na homologação, `production` na produção. | Todos. Padrão `sandbox`. Separe bancos e contas. | Conferir no dashboard do Asaas o ambiente do primeiro pedido de teste. |
 | `ASAAS_API_URL` | Origem pública oficial do provedor, `https://api-sandbox.asaas.com/v3` ou `https://api.asaas.com/v3`. | Opcional se omitida. URL de outro ambiente desabilita o conector. | Conferir que a integração fica indisponível com configuração incompatível. |
@@ -86,6 +87,10 @@ A fila usa PostgreSQL e o comando `python manage.py run_billing`. Não há broke
 - **NFC**. Homologue gravação e leitura com tags NDEF reais em Android. No iPhone ou sem Web NFC, grave em ferramenta compatível e use o código de inventário para vincular durante a visita. [Compatibilidade Web NFC](https://developer.mozilla.org/en-US/docs/Web/API/Web_NFC_API)
 
 ## Migração, reconciliação e homologação
+
+No fluxo digital, o aceite grava o contrato e libera a configuração da primeira unidade. A publicação valida capacidade, cardápio e pontos com QR. Ela grava uma ativação e agenda a criação da recorrência no worker. O primeiro vencimento segue um mês de calendário após essa ativação. O público fica bloqueado até o Asaas vincular uma recorrência válida. O cancelamento anterior à publicação encerra o contrato local sem criar a cobrança. A primeira implantação deste fluxo em Sandbox depende de aprovação da oferta digital pelo proprietário. [Criação de assinatura no Asaas](https://docs.asaas.com/reference/criar-nova-assinatura)
+
+As migrações `commerce.0003` e `organizations.0006` acrescentam o perfil digital ao contrato, permitem uma ativação digital sem remessa e inicializam as unidades existentes com novos pedidos liberados. Preserve as tabelas em rollback após gravar ativações digitais. O esquema anterior exige uma remessa em toda ativação.
 
 Faça snapshot PostgreSQL antes da migração de produção e verifique restauração em base separada. Execute `python manage.py migrate --plan`, `python manage.py migrate` e `python manage.py check`. Os três novos planos têm códigos próprios. Não altere os vínculos antigos durante a atualização. Para migrar uma empresa legada, negocie o contrato com o titular e confira no Asaas a recorrência e o período pago antes de decidir estratégias de troca. A data da primeira cobrança nova é o dia da primeira ativação em São Paulo, avançado em um mês de calendário, limitado ao último dia do mês de destino.
 

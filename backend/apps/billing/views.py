@@ -26,6 +26,7 @@ from apps.identity.services import rate_limit
 from apps.organizations.models import Company, Unit
 from common.api import CookieMutationAPIView
 from common.idempotency import Conflict
+from common.registration_mode import activation_code_mode
 
 from . import asaas, jobs
 from .accounts import STATES, onboarding_data, validated
@@ -117,6 +118,7 @@ def subscription_data(sub):
     if not sub:
         return None
     authorization = sub.authorizations.order_by("-event_time", "-updated_at").first()
+    contract = getattr(sub, "commercial_contract", None)
     return {
         "plan": plan_data(sub.plan),
         "method": sub.method,
@@ -129,7 +131,8 @@ def subscription_data(sub):
         "extra_blocks": sub.extra_table_blocks,
         "table_limit": sub.plan.table_limit + sub.extra_table_blocks * EXTRA_TABLES,
         "authorization": authorization.status if authorization else None,
-        "commercial": hasattr(sub, "commercial_contract"),
+        "commercial": contract is not None,
+        "digital_pilot": bool(contract and contract.digital_pilot),
         "can_cancel": bool(
             (sub.external_id or hasattr(sub, "commercial_contract"))
             and not sub.cancel_requested_at and not sub.provider_canceled_at
@@ -155,7 +158,7 @@ def payment_data(payment):
     }
 
 
-def checklist(progress):
+def checklist(progress, *, digital=False):
     available_products = Product.objects.filter(
         unit=progress.unit,
         active=True,
@@ -164,7 +167,11 @@ def checklist(progress):
         category__active=True,
         category__menu__active=True,
     )
-    points = ServicePoint.objects.filter(unit=progress.unit, active=True)
+    points = ServicePoint.objects.filter(unit=progress.unit, active=True, block_new_devices=False)
+    if activation_code_mode():
+        points = points.filter(access_enabled=True).filter(Q(nfc_enabled=True) | Q(qr_enabled=True))
+    if digital:
+        points = points.filter(qr_enabled=True, access_enabled=True)
     table_points = points.filter(
         type="TABLE",
         access_enabled=True,
@@ -175,6 +182,7 @@ def checklist(progress):
         menu_id__in=available_products.values("category__menu_id"),
     )
     return {
+        "branding": bool(progress.unit.logo_key),
         "catalog": available_products.exists(),
         "tables": progress.mode == "COUNTER" or table_points.exists(),
         "counter": progress.mode == "TABLE" or counter_points.exists(),
@@ -185,6 +193,8 @@ def checklist(progress):
 
 class PlansView(BillingOwnerView):
     def get(self, request):
+        from apps.commerce.services import PLANS, digital_pilot_enabled
+
         plans = Plan.objects.filter(active=True)
         authorized = (
             asaas.configured()
@@ -198,13 +208,16 @@ class PlansView(BillingOwnerView):
         if not authorized:
             plans = plans.filter(internal_test=False)
         legacy = Subscription.objects.filter(company_id=self.company_id, checkouts__isnull=False).exists()
-        if settings.TAPSERVE_PHYSICAL_CHECKOUT_ENABLED and not legacy:
-            from apps.commerce.services import PLANS
-
+        digital = digital_pilot_enabled() and not legacy
+        physical = settings.TAPSERVE_PHYSICAL_CHECKOUT_ENABLED and not legacy
+        commercial_contract = Subscription.objects.filter(
+            company_id=self.company_id, commercial_contract__isnull=False,
+        ).exists()
+        if physical or digital or commercial_contract:
             plans = plans.filter(Q(code__in=PLANS) | Q(internal_test=True))
+        elif settings.ASAAS_ENVIRONMENT == "production" and not legacy:
+            plans = plans.none()
         else:
-            from apps.commerce.services import PLANS
-
             plans = plans.exclude(code__in=PLANS)
         return Response(
             {
@@ -220,10 +233,11 @@ class PlansView(BillingOwnerView):
                 "extra_cents": EXTRA_CENTS,
                 "extra_tables": EXTRA_TABLES,
                 "max_extra_blocks": MAX_EXTRA_BLOCKS,
-                "checkout_available": checkout_available(),
+                "checkout_available": checkout_available() and (legacy or settings.ASAAS_ENVIRONMENT == "sandbox"),
                 "grace_days": grace_days(),
                 "sandbox": settings.ASAAS_ENVIRONMENT == "sandbox",
-                "physical_checkout": settings.TAPSERVE_PHYSICAL_CHECKOUT_ENABLED and not legacy,
+                "physical_checkout": physical,
+                "digital_pilot": digital,
             }
         )
 
@@ -238,6 +252,8 @@ class CheckoutInput(StrictSerializer):
     )
     method = serializers.ChoiceField(choices=Subscription.Method.choices)
     extra_blocks = serializers.IntegerField(min_value=0, max_value=MAX_EXTRA_BLOCKS, default=0)
+    digital = serializers.BooleanField(default=False)
+    accepted = serializers.BooleanField(default=False)
     tax_id = serializers.RegexField(
         r"^(?:[0-9]{11}|[0-9]{14})$",
         required=False,
@@ -249,8 +265,13 @@ class CheckoutInput(StrictSerializer):
 class CheckoutsView(BillingOwnerView):
     def post(self, request):
         rate_limit("billing-checkout:" + str(self.company_id), 8)
+        data = validated(CheckoutInput, request)
+        if data["digital"]:
+            from apps.commerce.services import enroll_digital_pilot
+
+            return Response(subscription_data(enroll_digital_pilot(self.staff, data)), status=201)
         return Response(
-            checkout_data(create_checkout(self.staff, validated(CheckoutInput, request))),
+            checkout_data(create_checkout(self.staff, data)),
             status=201,
         )
 
@@ -296,6 +317,7 @@ class SubscriptionView(BillingOwnerView):
 
     def get(self, request):
         sub = Subscription.objects.filter(company_id=self.company_id).select_related("plan").first()
+        subscription = subscription_data(sub)
         pix_payment = None
         if sub and sub.method != "CARD" and not sub.provider_canceled_at:
             payable = sub.payments.filter(status__in=PIX_PAYABLE)
@@ -316,11 +338,14 @@ class SubscriptionView(BillingOwnerView):
         )
         return Response(
             {
-                "subscription": subscription_data(sub),
+                "subscription": subscription,
                 "pix_payment": payment_data(pix_payment) if pix_payment else None,
                 "financial_access": subscription_allows_access(sub) if sub else progress is None,
                 "usage": usage_for(self.company_id),
-                "onboarding": {**onboarding_data(progress), "checklist": checklist(progress)}
+                "onboarding": {
+                    **onboarding_data(progress),
+                    "checklist": checklist(progress, digital=bool(subscription and subscription["digital_pilot"])),
+                }
                 if progress
                 else None,
                 "notice": notice.kind if notice else None,
@@ -336,6 +361,14 @@ class OnboardingUpdateInput(StrictSerializer):
 
 
 class OnboardingStatusView(BillingOwnerView):
+    def data(self, progress):
+        from apps.commerce.models import Contract
+
+        digital = not activation_code_mode() and Contract.objects.filter(
+            subscription__company_id=self.company_id, digital_pilot=True,
+        ).exists()
+        return {**onboarding_data(progress), "checklist": checklist(progress, digital=digital)}
+
     def progress(self):
         progress = (
             OnboardingProgress.objects.select_related("company", "unit")
@@ -348,7 +381,7 @@ class OnboardingStatusView(BillingOwnerView):
 
     def get(self, request):
         progress = self.progress()
-        return Response({**onboarding_data(progress), "checklist": checklist(progress)})
+        return Response(self.data(progress))
 
     def patch(self, request):
         data = validated(OnboardingUpdateInput, request)
@@ -363,29 +396,48 @@ class OnboardingStatusView(BillingOwnerView):
             AuditEvent.objects.create(
                 unit=self.staff.unit, staff=self.staff, action="ONBOARDING_COMPANY_UPDATED"
             )
-        return Response({**onboarding_data(progress), "checklist": checklist(progress)})
+        return Response(self.data(progress))
 
 
 class OnboardingCompleteView(OnboardingStatusView):
     def post(self, request):
+        from apps.commerce.models import UnitActivation
+        from apps.commerce.services import anchor_first_billing
+
         validated(StrictSerializer, request)
         with transaction.atomic():
             Company.objects.select_for_update().get(pk=self.company_id)
             progress = self.progress()
-            sub = Subscription.objects.filter(company_id=self.company_id).first()
-            if not subscription_allows_access(sub):
-                raise PermissionDenied("Disponível após confirmação do pagamento.")
-            checks = checklist(progress)
+            by_code = activation_code_mode()
+            sub = None if by_code else Subscription.objects.filter(company_id=self.company_id).first()
+            if not by_code and (not sub or not subscription_allows_access(sub)):
+                raise PermissionDenied("Regularize a contratação para publicar o estabelecimento.")
+            if progress.unit_id != self.staff.unit_id or not progress.unit.active:
+                raise PermissionDenied("Abra a primeira unidade para publicar o estabelecimento.")
+            contract = getattr(sub, "commercial_contract", None)
+            digital = bool(contract and contract.digital_pilot)
+            checks = checklist(progress, digital=digital)
+            if progress.completed_at:
+                return Response({**onboarding_data(progress), "checklist": checks})
+            if sub:
+                usage = usage_for(self.company_id)
+                if (usage["units"] > sub.plan.unit_limit
+                        or usage["tables"] > sub.plan.table_limit + sub.extra_table_blocks * EXTRA_TABLES):
+                    raise ValidationError("A unidade ou as mesas excedem os limites contratados.")
             if not all(checks[name] for name in ("catalog", "tables", "counter")):
                 raise ValidationError(
                     "Configure um cardápio disponível e os pontos da sua modalidade."
                 )
-            if not progress.completed_at:
-                progress.completed_at = timezone.now()
-                progress.save(update_fields=["completed_at"])
-                AuditEvent.objects.create(
-                    unit=self.staff.unit, staff=self.staff, action="ONBOARDING_COMPLETED"
-                )
+            if contract and contract.digital_pilot:
+                if not checkout_available():
+                    raise asaas.AsaasUnavailable()
+                activation = UnitActivation.objects.create(unit=progress.unit, source="DIGITAL")
+                anchor_first_billing(contract, sub, activation.activated_at)
+            progress.completed_at = timezone.now()
+            progress.save(update_fields=["completed_at"])
+            AuditEvent.objects.create(
+                unit=self.staff.unit, staff=self.staff, action="ONBOARDING_COMPLETED"
+            )
         return Response({**onboarding_data(progress), "checklist": checks})
 
 
@@ -486,7 +538,7 @@ class UnitsView(BillingOwnerView):
         data = validated(UnitCreateInput, request)
         with transaction.atomic():
             company = Company.objects.select_for_update().get(pk=self.company_id)
-            if not OnboardingProgress.objects.filter(company=company).exists():
+            if not activation_code_mode() and not OnboardingProgress.objects.filter(company=company).exists():
                 raise PermissionDenied()
             require_capacity(company.pk, "units")
             slug = (slugify(data["name"])[:50] or "unidade") + "-" + uuid.uuid4().hex[:12]

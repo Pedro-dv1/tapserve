@@ -114,6 +114,7 @@ def test_order_policy_is_strong_scoped_bounded_and_audited(identity_data):
     url = "/api/v1/admin/order-policy/"
     assert pin_client().get(url).status_code == 403
     assert admin.get(url).json() == {
+        "new_orders_paused": False,
         "customer_edit_window_minutes": 3,
         "table_takeaway_enabled": False,
         "leftover_packaging_enabled": False,

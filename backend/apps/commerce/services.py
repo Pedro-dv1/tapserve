@@ -10,11 +10,11 @@ from rest_framework.exceptions import NotFound, PermissionDenied, ValidationErro
 
 from apps.access.models import DeviceAccess, ServicePoint
 from apps.access.services import cipher, create_point_record
-from apps.billing.checkout import pix_offer_enabled
+from apps.billing.checkout import checkout_available, pix_offer_enabled
 from apps.billing.entitlements import EXTRA_CENTS, EXTRA_TABLES, usage_for
 from apps.billing.models import OwnerRegistration, Plan, Subscription
 from apps.billing.reconcile import ZONE, next_month
-from apps.identity.models import PlatformOperator
+from apps.identity.models import AuditEvent, PlatformOperator
 from apps.organizations.models import Company, Unit
 from common.idempotency import Conflict, request_digest
 
@@ -42,6 +42,53 @@ def config():
 
 def commercial_enabled():
     return settings.TAPSERVE_PHYSICAL_CHECKOUT_ENABLED
+
+
+def digital_pilot_enabled():
+    return settings.TAPSERVE_DIGITAL_PILOT_ENABLED and settings.ASAAS_ENVIRONMENT == "sandbox"
+
+
+@transaction.atomic
+def enroll_digital_pilot(staff, data):
+    from apps.billing import asaas
+
+    if not digital_pilot_enabled():
+        raise PermissionDenied("Contratação digital indisponível neste ambiente.")
+    if not checkout_available():
+        raise asaas.AsaasUnavailable()
+    if not data.get("accepted") or not data.get("tax_id"):
+        raise ValidationError("Informe o CPF ou CNPJ e confirme as condições da assinatura.")
+    if data["method"] != "PIX":
+        raise ValidationError({"method": "O piloto digital utiliza Pix mensal."})
+    company = Company.objects.select_for_update().get(pk=staff.unit.company_id)
+    owner = OwnerRegistration.objects.filter(
+        company=company, user=staff.user, verified_at__isnull=False,
+    ).first()
+    if not owner:
+        raise PermissionDenied()
+    plan = Plan.objects.filter(code=data["plan"], active=True, code__in=PLANS).first()
+    blocks = data["extra_blocks"]
+    usage = usage_for(company.pk)
+    if not plan or usage["units"] > plan.unit_limit or usage["tables"] > plan.table_limit + blocks * EXTRA_TABLES:
+        raise ValidationError({"plan": "O plano não comporta as mesas ou unidades cadastradas."})
+    sub = Subscription.objects.filter(company=company).first()
+    if sub:
+        contract = getattr(sub, "commercial_contract", None)
+        if (contract and contract.digital_pilot and not sub.cancel_requested_at
+                and sub.plan_id == plan.pk and sub.extra_table_blocks == blocks
+                and cipher().decrypt(bytes(contract.tax_ciphertext)).decode() == data["tax_id"]):
+            return sub
+        raise Conflict("Já existe uma contratação vinculada à empresa.")
+    sub = Subscription.objects.create(
+        company=company, plan=plan, extra_table_blocks=blocks, method="PIX",
+        monthly_cents=plan.monthly_cents + blocks * EXTRA_CENTS, status="PENDING_ACTIVATION",
+    )
+    Contract.objects.create(
+        subscription=sub, digital_pilot=True, tax_ciphertext=cipher().encrypt(data["tax_id"].encode()),
+        terms_version=owner.terms_version, privacy_version=owner.privacy_version,
+    )
+    AuditEvent.objects.create(unit=staff.unit, staff=staff, action="DIGITAL_PILOT_CONTRACTED")
+    return sub
 
 
 def code_digest(code):
@@ -210,7 +257,10 @@ def create_order(staff, data, *, additional=False):
             previous_cents__isnull=False,
         ).exists():
             raise Conflict("Aguarde a conciliação da alteração de plano antes de ampliar o pedido.")
-        if not contract.orders.filter(financial_state__in=CLEARED).exists():
+        if contract.digital_pilot:
+            if not (commercial_enabled() and subscription.external_id and can_prepare(company.pk)):
+                raise Conflict("A compra de plaquinhas exige uma assinatura digital ativa.")
+        elif not contract.orders.filter(financial_state__in=CLEARED).exists():
             raise Conflict("Regularize o primeiro pedido antes de comprar mais plaquinhas.")
         plan, blocks = subscription.plan, subscription.extra_table_blocks
     else:
@@ -289,7 +339,6 @@ def create_order(staff, data, *, additional=False):
                 number=number,
                 type="TABLE",
                 access_enabled=False,
-                qr_enabled=False,
             )
         for index, box in enumerate(
             quote.get("parcels") or [{"quantity": quantity, "quote": quote}], 1
@@ -330,6 +379,13 @@ def prepared_shipment(shipment, *, packaging=False):
 
 
 def can_prepare(company_id):
+    if digital_pilot_enabled() and Contract.objects.filter(
+        subscription__company_id=company_id, digital_pilot=True,
+        subscription__cancel_requested_at__isnull=True,
+        subscription__provider_canceled_at__isnull=True, subscription__provider_inactive=False,
+        subscription__status__in=["PENDING_ACTIVATION", "TRIAL_ACTIVE", "ACTIVE", "PAST_DUE"],
+    ).exists():
+        return True
     return (
         PhysicalOrder.objects.filter(
             contract__subscription__company_id=company_id,
@@ -348,11 +404,20 @@ def unit_active(unit_id):
         order_id=OuterRef("shipment__order_id"),
         disputed_at__isnull=False,
     )
-    return UnitActivation.objects.filter(
-        ~Exists(disputes),
-        unit_id=unit_id,
-        shipment__order__financial_state__in=CLEARED,
-    ).exists()
+    eligible = ~Q(Exists(disputes)) & Q(shipment__order__financial_state__in=CLEARED)
+    if digital_pilot_enabled():
+        eligible |= Q(source="DIGITAL")
+    return UnitActivation.objects.filter(eligible, unit_id=unit_id).exists()
+
+
+def anchor_first_billing(contract, sub, activated_at):
+    if not contract.first_activated_at:
+        contract.first_activated_at = activated_at
+        contract.first_due = next_month(timezone.localdate(activated_at, ZONE))
+        contract.sync_state = "PENDING"
+        contract.save(update_fields=["first_activated_at", "first_due", "sync_state"])
+        sub.next_due_date = contract.first_due
+        sub.save(update_fields=["next_due_date"])
 
 
 @transaction.atomic
@@ -418,13 +483,7 @@ def activate(shipment_id, source, staff=None):
     ):
         return None
     activation = UnitActivation.objects.create(unit=shipment.unit, source=source, shipment=shipment)
-    if not contract.first_activated_at:
-        contract.first_activated_at = activation.activated_at
-        contract.first_due = next_month(timezone.localdate(activation.activated_at, ZONE))
-        contract.sync_state = "PENDING"
-        contract.save(update_fields=["first_activated_at", "first_due", "sync_state"])
-        sub.next_due_date = contract.first_due
-        sub.save(update_fields=["next_due_date"])
+    anchor_first_billing(contract, sub, activation.activated_at)
     CommerceEvent.objects.create(
         order=shipment.order,
         shipment=shipment,
@@ -440,6 +499,6 @@ def revoke_tag(tag, state):
     tag.revoked_at = timezone.now()
     tag.save(update_fields=["state", "revoked_at"])
     if tag.point_id:
-        DeviceAccess.objects.filter(point_id=tag.point_id, revoked_at__isnull=True).update(
+        DeviceAccess.objects.filter(tag=tag, revoked_at__isnull=True).update(
             revoked_at=tag.revoked_at,
         )

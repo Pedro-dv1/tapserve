@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { contact } from '../config/contact';
-import { registrationUrl } from '../config/registration';
+import { loginUrl, registrationUrl } from '../config/registration';
 
 export function Icon({ name, size = 22 }: { name: 'arrow' | 'mail' | 'message' | 'nfc' | 'check' | 'plus' | 'close' | 'menu'; size?: number }) {
   const paths = {
@@ -36,7 +36,7 @@ export function Tabs({ labels, children, active, change, name }: { labels: strin
 export function Accordion({ items }: { items: { id: string; question: string; answer: string }[] }) {
   return <div className="accordion">{items.map(item => <details id={item.id} key={item.id}><summary>{item.question}<span aria-hidden="true">+</span></summary><p>{item.answer}</p></details>)}</div>;
 }
-export function FinalCTA() { return <section className="final-cta"><div className="wrap reveal"><h2>Comece a usar o TapServe.</h2><div className="contact-buttons"><LinkButton href={registrationUrl}>Criar conta</LinkButton><LinkButton secondary>Solicitar demonstração</LinkButton></div></div></section>; }
+export function FinalCTA() { return <section className="final-cta"><div className="wrap reveal"><h2>Comece a usar o TapServe.</h2><div className="contact-buttons">{registrationUrl && <LinkButton href={registrationUrl}>Criar conta</LinkButton>}<LinkButton secondary={Boolean(registrationUrl)}>Solicitar demonstração</LinkButton></div></div></section>; }
 export function MobileMenu({ path }: { path: string | undefined }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
@@ -54,6 +54,7 @@ export function MobileMenu({ path }: { path: string | undefined }) {
       <div className="mobile-menu-top"><a className="brand" href="/" aria-label="TapServe — início"><img src="/assets/brand/B01-logo-wordmark-black.svg" width="180" height="60" alt="TapServe" /></a><button className="icon-button" aria-label="Fechar menu" onClick={() => dialog.current?.close()}><Icon name="close" /></button></div>
       <nav aria-label="Navegação mobile">
         {[...navLinks, ['Para quem', '/para-quem'], ['Contato', '/contato'], ['Suporte', '/suporte']].map(([label, href]) => <a key={href} href={href} aria-current={path === href ? 'page' : undefined}>{label}</a>)}
+        {loginUrl && <a href={loginUrl}>Entrar</a>}
         <LinkButton>Solicitar demo</LinkButton>
       </nav>
     </dialog>

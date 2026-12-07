@@ -316,7 +316,7 @@ class TagsView(PlatformView):
     roles = (ADMIN, REP, INVENTORY)
 
     def get(self, request):
-        rows = Tag.objects.select_related("point").order_by("pk")
+        rows = Tag.objects.filter(operational_company__isnull=True).select_related("point").order_by("pk")
         if request.auth.role == REP:
             rows = rows.filter(representative=request.auth)
         if request.query_params.get("batch"):
@@ -361,7 +361,7 @@ class TagView(PlatformView):
     roles = TagsView.roles
 
     def rows(self, request):
-        rows = Tag.objects.all()
+        rows = Tag.objects.filter(operational_company__isnull=True)
         return rows.filter(representative=request.auth) if request.auth.role == REP else rows
 
     def get(self, request, identifier):
@@ -436,8 +436,8 @@ class TagView(PlatformView):
                     raise Conflict("Selecione uma mesa ativa sem outra tag vinculada.")
                 row.point, row.shipment, row.state = point, shipment, action
                 row.save(update_fields=["point", "shipment", "state"])
-                point.access_enabled, point.nfc_enabled, point.qr_enabled = True, True, False
-                point.save(update_fields=["access_enabled", "nfc_enabled", "qr_enabled"])
+                point.access_enabled, point.nfc_enabled = True, True
+                point.save(update_fields=["access_enabled", "nfc_enabled"])
             else:
                 expected = {"WRITTEN": "STOCK", "TESTED": "WRITTEN", "PACKED": "NUMBERED"}
                 if row.state != expected[action] or (
@@ -475,7 +475,9 @@ class TagScanView(PlatformView):
             or len(value) != len(prefix) + 43
         ):
             raise NotFound()
-        rows = Tag.objects.filter(token_digest=digest(value.removeprefix(prefix)), revoked_at=None)
+        rows = Tag.objects.filter(
+            token_digest=digest(value.removeprefix(prefix)), revoked_at=None, operational_company__isnull=True,
+        )
         if request.auth.role == REP:
             rows = rows.filter(representative=request.auth)
         row = rows.first()

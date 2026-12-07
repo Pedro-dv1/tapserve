@@ -27,6 +27,7 @@ class Contract(models.Model):
     subscription = models.OneToOneField(
         "billing.Subscription", on_delete=models.PROTECT, related_name="commercial_contract"
     )
+    digital_pilot = models.BooleanField(default=False)
     first_activated_at = models.DateTimeField(null=True)
     first_due = models.DateField(null=True)
     accepted_at = models.DateTimeField(auto_now_add=True)
@@ -120,10 +121,23 @@ class UnitActivation(models.Model):
     unit = models.OneToOneField("organizations.Unit", on_delete=models.PROTECT)
     activated_at = models.DateTimeField(auto_now_add=True)
     source = models.CharField(max_length=20)
-    shipment = models.ForeignKey(Shipment, on_delete=models.PROTECT)
+    shipment = models.ForeignKey(Shipment, null=True, on_delete=models.PROTECT)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=(models.Q(source="DIGITAL", shipment__isnull=True)
+                           | (~models.Q(source="DIGITAL") & models.Q(shipment__isnull=False))),
+                name="commerce_activation_source_shipment",
+            ),
+        ]
 
 
 class Tag(models.Model):
+    class WriteSource(models.TextChoices):
+        BROWSER = "BROWSER", "Navegador"
+        MANUAL = "MANUAL", "Declaração manual"
+
     class State(models.TextChoices):
         STOCK = "STOCK", "Em estoque"
         WRITTEN = "WRITTEN", "Gravada"
@@ -145,6 +159,12 @@ class Tag(models.Model):
     )
     point = models.ForeignKey("access.ServicePoint", null=True, on_delete=models.PROTECT)
     shipment = models.ForeignKey(Shipment, null=True, on_delete=models.PROTECT, related_name="tags")
+    operational_company = models.ForeignKey("organizations.Company", null=True, on_delete=models.PROTECT)
+    binding_version = models.PositiveIntegerField(default=1)
+    written_at = models.DateTimeField(null=True)
+    write_source = models.CharField(max_length=7, choices=WriteSource.choices, blank=True)
+    checked_at = models.DateTimeField(null=True)
+    verified_origin = models.CharField(max_length=255, blank=True)
     revoked_at = models.DateTimeField(null=True)
 
     class Meta:
@@ -155,9 +175,12 @@ class Tag(models.Model):
                 name="commerce_live_tag_per_point",
             ),
             models.CheckConstraint(
-                condition=models.Q(point__isnull=True, shipment__isnull=True)
-                | models.Q(point__isnull=False, shipment__isnull=False),
-                name="commerce_tag_assignment_complete",
+                condition=(
+                    models.Q(operational_company__isnull=False, shipment__isnull=True, representative__isnull=True)
+                    | models.Q(operational_company__isnull=True, point__isnull=True, shipment__isnull=True)
+                    | models.Q(operational_company__isnull=True, point__isnull=False, shipment__isnull=False)
+                ),
+                name="tag_assignment_basis",
             ),
         ]
 

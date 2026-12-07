@@ -1,5 +1,10 @@
 # Aceite do piloto assistido
 
+- [ ] Repetir em navegador a jornada da conta nova com `VITE_TAPSERVE_APP_ORIGIN` apontando para homologação e e-mail real de teste. Verificar saída e retomada sem duplicar conta, empresa ou assinatura.
+- [ ] Aprovar o perfil digital antes de habilitar `TAPSERVE_DIGITAL_PILOT_ENABLED` em instalação isolada. No Asaas Sandbox, confirmar vencimento após um mês, estado anterior à publicação, cancelamento antes da ativação e regularização após atraso.
+- [ ] Validar QR do ponto antes e depois de vincular uma placa. Conferir leitura real, revogação restrita à placa e abertura de nova ocupação na mesma mesa.
+- [ ] Conferir a notinha do expediente e a reimpressão no histórico em papel de 58 mm, 80 mm ou no formato utilizado pelo restaurante. Conferir totais após pagamentos parciais e manter o documento fiscal no processo homologado do restaurante.
+- [ ] Em **Relatórios**, consultar a unidade selecionada e comparar contas fechadas, consumo, recebimentos, cancelamentos e saldo aberto usando períodos conhecidos. Validar fuso horário da unidade e negativa de acesso para perfis operacionais sem permissão.
 - [ ] Identificar commit e artefatos, manter versão anterior acessível e registrar migrations pendentes.
 - [ ] CI verde com build e E2E. Exercitar login, MFA, permissões e isolamento com duas empresas e duas unidades.
 - [ ] Em staging, abrir uma mesa em dois navegadores, admitir dispositivos, enviar pedidos simultâneos e confirmar uma ocupação e um lote por chave. Acompanhar cozinha, entrega, chamado, fechamento, revogação e reutilização da mesa.

@@ -31,6 +31,11 @@ from .production import publish
 from .services import OPEN_STATES
 
 TERMINAL_ITEMS = ("DELIVERED", "CANCELLED", "REJECTED")
+NET_RECEIPT = Case(
+    When(reverses__isnull=False, then=-F("amount")),
+    default=F("amount"),
+    output_field=DecimalField(max_digits=16, decimal_places=2),
+)
 
 
 class SessionCommand(StrictSerializer):
@@ -114,15 +119,7 @@ def session_totals(session):
     consumption = OrderItem.objects.filter(batch__session=session).exclude(
         status__in=["CANCELLED", "REJECTED"]
     ).aggregate(total=Sum("line_total"))["total"] or Decimal("0.00")
-    declared = session.external_receipts.aggregate(
-        total=Sum(
-            Case(
-                When(reverses__isnull=False, then=-F("amount")),
-                default=F("amount"),
-                output_field=DecimalField(max_digits=16, decimal_places=2),
-            )
-        )
-    )["total"] or Decimal("0.00")
+    declared = session.external_receipts.aggregate(total=Sum(NET_RECEIPT))["total"] or Decimal("0.00")
     return consumption, declared
 
 
@@ -385,6 +382,34 @@ class StaffSessionSettlementView(CookieMutationAPIView):
         if session is None:
             raise NotFound()
         return Response(settlement_data(session))
+
+
+class StaffSessionStatementView(StaffSessionSettlementView):
+    @transaction.atomic
+    def get(self, request, identifier):
+        require_session_access(request.auth)
+        session, points = lock_session(request.auth, identifier)
+        unit = request.auth.staff.unit
+        consumption, declared = session_totals(session)
+        items = OrderItem.objects.filter(batch__session=session).exclude(
+            status__in=["CANCELLED", "REJECTED"]
+        ).prefetch_related("selected_options").order_by("created_at", "id")
+        return Response({
+            "id": session.pk, "company": unit.company.name, "unit": unit.name,
+            "points": [point.label for point in points], "timezone": unit.timezone,
+            "opened_at": session.opened_at, "closed_at": session.closed_at,
+            "items": [{
+                "id": item.pk, "name": item.snapshot["name"], "quantity": item.quantity,
+                "unit_price": str(item.unit_price), "total": str(item.line_total),
+                "options": [{"name": option.name, "price": str(option.additional_price)}
+                            for option in item.selected_options.all()],
+            } for item in items],
+            "payments": [{
+                "id": row.pk, "method": row.get_method_display(), "reversed": bool(row.reverses_id),
+                "amount": str(row.amount), "created_at": row.created_at,
+            } for row in session.external_receipts.order_by("created_at", "id")],
+            "consumption": str(consumption), "received": str(declared), "remaining": str(consumption - declared),
+        })
 
 
 class ExternalReceiptView(CookieMutationAPIView):

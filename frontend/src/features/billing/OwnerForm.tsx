@@ -2,16 +2,16 @@ import { useId } from 'react';
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react';
 import { Icon, SecretInput } from '../../components/Interface';
 
-const steps = ['Sua conta', 'Estabelecimento', 'Plano', 'Pagamento', 'Confirmação'];
+const contractSteps = ['Sua conta', 'Estabelecimento', 'Plano', 'Pagamento', 'Confirmação'];
 
-export function OwnerFrame({ step, wide = false, auth = false, children }: { step?: number | undefined; wide?: boolean; auth?: boolean; children: ReactNode }) {
+export function OwnerFrame({ step, stages = contractSteps, wide = false, auth = false, children }: { step?: number | undefined; stages?: string[] | undefined; wide?: boolean; auth?: boolean; children: ReactNode }) {
   return <main className={`saas-shell${wide ? ' saas-shell-wide' : ''}${auth ? ' saas-shell-auth' : ''}`}>
     <aside className="saas-rail">
       <div className="saas-brand-row"><img src="/brand/TapServe_logo_wordmark.svg" width="144" height="48" alt="TapServe" /><a href="/staff/login">Acesso da equipe</a></div>
-      {step !== undefined && <nav className="saas-progress" aria-label="Progresso da contratação">
-        <p className="saas-progress-caption" aria-hidden="true"><strong>{steps[step]}</strong><span>Etapa {step + 1} de {steps.length}</span></p>
-        <ol aria-label="Etapas da contratação">
-          {steps.map((label, i) => <li key={label} aria-current={i === step ? 'step' : undefined} data-stage={i < step ? 'done' : i === step ? 'current' : 'next'}>
+      {step !== undefined && <nav className="saas-progress" aria-label="Progresso">
+        <p className="saas-progress-caption" aria-hidden="true"><strong>{stages[step]}</strong><span>Etapa {step + 1} de {stages.length}</span></p>
+        <ol aria-label="Etapas">
+          {stages.map((label, i) => <li key={label} aria-current={i === step ? 'step' : undefined} data-stage={i < step ? 'done' : i === step ? 'current' : 'next'}>
             <span className="saas-step-marker" aria-hidden="true">{i < step ? <Icon name="check" size={15} /> : i + 1}</span>
             <span className="saas-step-name">{label}</span>
             {i < step && <span className="sr-only"> · concluída</span>}
@@ -34,7 +34,7 @@ export function Field({ label, hint, error, icon, id, type, ...input }: InputHTM
     <label htmlFor={key}>{label}</label>
     <div className={icon ? 'saas-control saas-control-icon' : 'saas-control'}>
       {icon && <Icon name={icon} size={18} />}
-      {type === 'password' ? <SecretInput {...props} label={label.toLowerCase()} /> : <input {...props} type={type} />}
+      {type === 'password' ? <SecretInput {...props} label={input.name === 'confirmation' ? 'confirmação de senha' : label.toLowerCase()} /> : <input {...props} type={type} />}
     </div>
     {hint && <p className="saas-hint" id={key + '-hint'}>{hint}</p>}
     {error && <p className="saas-field-error" id={key + '-error'}>{error}</p>}

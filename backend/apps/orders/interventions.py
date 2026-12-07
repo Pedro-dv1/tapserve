@@ -262,6 +262,7 @@ class StaffProductChoicesView(CookieMutationAPIView):
 
 
 class OrderingSettingsInput(StrictSerializer):
+    new_orders_paused = serializers.BooleanField(required=False)
     table_takeaway_enabled = serializers.BooleanField(required=False)
     leftover_packaging_enabled = serializers.BooleanField(required=False)
     menu_layout = serializers.ChoiceField(choices=["EDITORIAL", "COMPACT"], required=False)
@@ -276,6 +277,7 @@ class OrderPolicyInput(OrderingSettingsInput):
 
 
 class OrderPolicyOutput(serializers.Serializer):
+    new_orders_paused = serializers.BooleanField()
     customer_edit_window_minutes = serializers.IntegerField()
     table_takeaway_enabled = serializers.BooleanField()
     leftover_packaging_enabled = serializers.BooleanField()
@@ -285,6 +287,7 @@ class OrderPolicyOutput(serializers.Serializer):
 
 def policy_data(unit):
     return {
+        "new_orders_paused": unit.new_orders_paused,
         "customer_edit_window_minutes": unit.customer_edit_window_minutes,
         "table_takeaway_enabled": unit.table_takeaway_enabled,
         "leftover_packaging_enabled": unit.leftover_packaging_enabled,

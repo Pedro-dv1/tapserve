@@ -28,6 +28,7 @@ export function App() {
   if (route === 'legal') return <Suspense fallback={<main><LoadingSkeleton variant="health" /></main>}><PublicLegalPage kind={path.replace(/\/$/, '') === '/termos' ? 'termos' : 'privacidade'} /></Suspense>;
   if (route === 'customer') return <>{entering && <div className="customer-entrance" role="status" aria-label="Abrindo TapServe" onAnimationEnd={event => { if (event.target === event.currentTarget) setEntering(false); }}><img src="/brand/TapServe_logo_wordmark.svg" alt="TapServe" /></div>}<div hidden={entering}><Suspense fallback={<main><LoadingSkeleton variant="menu" /></main>}><CustomerScreen /></Suspense></div></>;
   if (route === 'platform') return <Suspense fallback={<main><LoadingSkeleton variant="staff" /></main>}><PlatformScreen /></Suspense>;
+  if (route === 'receipt') return <Suspense fallback={<main><LoadingSkeleton variant="orders" /></main>}><SessionReceipt sessionId={path.split('/')[3]!} /></Suspense>;
   if (route === 'staff') {
     return <Suspense fallback={<main><LoadingSkeleton variant="staff" /></main>}><StaffScreen /></Suspense>;
   }
@@ -36,6 +37,7 @@ export function App() {
 
 const OwnerScreen = lazy(() => import('../features/billing/OwnerScreen'));
 const StaffScreen = lazy(() => import('../features/staff/StaffScreen'));
+const SessionReceipt = lazy(() => import('../features/staff/SessionReceipt'));
 const PlatformScreen = lazy(() => import('../features/staff/PlatformScreen'));
 const CustomerScreen = lazy(() => import('../features/customer/CustomerScreen'));
 const PublicLegalPage = lazy(() => import('../legal/LegalReview'));

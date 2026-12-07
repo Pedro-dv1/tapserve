@@ -73,6 +73,7 @@
 .saas-consent a { font-weight: 650; }
 .saas-field-group { display: grid; gap: var(--s-3); }
 .saas-field-group + .saas-field-group { margin-block-start: var(--s-2); }
+.saas-credentials:not([hidden]), .saas-registration-details:not([hidden]) { display: grid; gap: var(--s-4); }
 .saas-primary, .saas-secondary, .saas-shell a.saas-primary, .saas-admin a.saas-primary {
   box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2);
   justify-self: start; min-height: 2.75rem; padding: var(--s-3) var(--s-4); border: 1px solid var(--saas-black);

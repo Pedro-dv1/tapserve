@@ -90,6 +90,7 @@ class DeviceAdmission(models.Model):
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     point = models.ForeignKey(ServicePoint, on_delete=models.PROTECT)
+    tag = models.ForeignKey("commerce.Tag", null=True, on_delete=models.PROTECT)
     session = models.ForeignKey("orders.ServiceSession", null=True, on_delete=models.PROTECT)
     browser_digest = models.CharField(max_length=64)
     point_token_version = models.PositiveIntegerField()

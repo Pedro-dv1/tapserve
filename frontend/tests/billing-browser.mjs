@@ -89,7 +89,7 @@ try {
     }
     if (path.endsWith('/auth/register/')) {
       if (route.request().method() === 'POST') {
-        assert.deepEqual(Object.keys(route.request().postDataJSON()).sort(), ['accepted', 'email', 'password']);
+        assert.deepEqual(Object.keys(route.request().postDataJSON()).sort(), ['accepted', 'confirmation', 'email', 'password']);
         return route.fulfill({ status: 202, body: '' });
       }
       await route.fulfill({ json: { available: true } });
@@ -183,8 +183,8 @@ try {
     assert.equal(await page.getByRole('button', { name: 'Continuar com Google' }).isDisabled(), true);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
     assert.equal(await page.locator('.saas-panel').evaluate(node => getComputedStyle(node).animationName), 'none');
-    assert.equal(await page.locator('input[type=password]').count(), 1);
-    assert.equal(await page.locator('input[name=confirmation]').count(), 0);
+    assert.equal(await page.locator('input[type=password]').count(), 2);
+    assert.equal(await page.locator('input[name=confirmation]').count(), 1);
     assert.equal(await page.locator('.saas-progress [aria-current=step]').count(), 1);
     assert.equal(await page.locator('.saas-progress [aria-current=step]').evaluate(node => getComputedStyle(node).outlineStyle), 'none');
     assert.equal(await page.getByLabel('Nome completo').count(), 0);
@@ -203,6 +203,7 @@ try {
   await page.getByLabel('E-mail', { exact: true }).fill('ana@example.test');
   await page.getByText('Digite um e-mail válido.').waitFor({ state: 'detached' });
   await page.getByLabel('Senha', { exact: true }).fill('Senha-ficticia-2026');
+  await page.getByLabel('Confirme a senha').fill('Senha-ficticia-2026');
   const [termsTab] = await Promise.all([
     page.waitForEvent('popup'),
     page.getByRole('link', { name: 'Termos de Uso' }).click(),

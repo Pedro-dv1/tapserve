@@ -1,5 +1,19 @@
 # Auditoria técnica do MVP
 
+## Atualização do self-service para o piloto
+
+| Frente | Estado | Pendência para aprovação |
+| --- | --- | --- |
+| P0 · Cadastro e retomada | `billing/accounts.py` e `OwnerScreen.tsx` exigem confirmação de senha e orientam a confirmação do e-mail após autenticar a senha. A saída antes do cadastro da empresa invalida a sessão de provisionamento. | Ensaio completo em navegador, SMTP transacional e aprovação jurídica das versões aceitas. |
+| P0 · Comercial digital | `billing/views.py` e `commerce/services.py` reaproveitam os planos comerciais e persistem a contratação Pix mensal. A publicação inicia a janela da primeira mensalidade. O acesso público depende da assinatura criada pelo Asaas. | Homologar Asaas Sandbox e aprovar a oferta digital. Validar suporte a segunda unidade digital e contratação digital por cartão e Pix Automático antes de ampliar a oferta. |
+| P0 · Configuração | `AdminBilling.tsx` oferece checklist persistido e acessos ao catálogo, pontos, personalização, equipe e produção. A publicação verifica os requisitos dos pontos e limites do plano. | Validar edição de todas as informações comerciais e horários, prévia pública controlada e publicação explícita de unidades adicionais. |
+| P0 · QR e NFC | `access/services.py` valida os dois mecanismos de forma independente. `commerce/platform.py` preserva a configuração de QR ao vincular uma placa. | Validar gravação e leitura física e concluir fluxo de desvinculação e reatribuição autorizada de placa. |
+| P0 · Operação | `orders/interventions.py` e `orders/services.py` pausam novos pedidos da unidade, preservando reenvios confirmados e o fechamento de atendimentos existentes. | Confirmar recuperação após falha real de conexão e permitir a finalização de operações abertas sob suspensão comercial conforme política aprovada. |
+| P1 · Impressão | `orders/settlement.py` e `SessionReceipt.tsx` oferecem demonstrativo não fiscal para conferência e reimpressão, com layout para 58 mm, 80 mm e A4. | Conferir preview em navegador e impressão física no restaurante. |
+| P1 · Relatórios | `orders/reports.py` e `SalesReport.tsx` entregam consolidação por período na zona local da unidade selecionada. Vendas em contas fechadas, consumo registrado e recebimentos externos têm bases e datas próprias. | Conferir o relatório com histórico do restaurante e decidir se o piloto precisa de CSV, consolidação multiunidade ou regras de descontos e taxas. |
+
+## Diagnóstico da operação existente
+
 O piloto depende de três provas operacionais: regressão em PostgreSQL isolado, fluxo de restaurante em navegador e implantação com HTTPS, WSS e recuperação de dados. A homologação dos provedores comerciais e das tags físicas tem critérios próprios registrados no checklist.
 
 | Frente | Prioridade | Estado e evidência inicial | Critério de aceite |

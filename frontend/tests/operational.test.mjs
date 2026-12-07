@@ -219,6 +219,16 @@ test('staff navigation denies absent grants and requires strong authentication f
  assert.equal(staffHome(context(['VIEW_OPERATION', 'VIEW_ALL_TABLES'])), '/staff/operation');
 });
 
+test('activation code mode removes billing navigation and keeps restaurant operations', () => {
+ const owner = { activation_code: true, operation_access: true, auth_strength: 'password',
+  staff: { role: 'OWNER', permissions: ['VIEW_OPERATION', 'VIEW_ALL_TABLES', 'MANAGE_SERVICE_POINTS'] } };
+ const pages = staffPages(owner).map(page => page.href);
+ assert.ok(pages.includes('/admin/operation') && pages.includes('/admin/points'));
+ assert.ok(!pages.includes('/admin/assinatura'));
+ assert.equal(staffPath(owner, '/admin/assinatura'), '/admin');
+ assert.ok(staffPages({ ...owner, activation_code: false }).some(page => page.href === '/admin/assinatura'));
+});
+
 test('management has its complete independent shell; attendant has exactly its four destinations', () => {
  const permissions = ['VIEW_OPERATION', 'VIEW_ALL_TABLES', 'UPDATE_PRODUCTION_STATUS', 'ASSIGN_SERVICE_REQUEST', 'MANAGE_MENU', 'MANAGE_STAFF', 'MANAGE_SETTINGS', 'MANAGE_SERVICE_POINTS'];
  for (const role of ['OWNER', 'ADMIN', 'MANAGER']) {

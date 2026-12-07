@@ -75,7 +75,7 @@ class RealtimeConnection {
     if (!this.listeners.size || this.stopped || this.socket) return;
     this.failures++;
     if (this.failures === 1 || this.failures === 6) console.warn('realtime_unavailable', { endpoint: `/ws/v1/${this.kind}/`, close_code: code, attempts: this.failures });
-    if (this.failures >= 6) this.update('Atualizações em tempo real indisponíveis. Os dados continuam sendo conferidos automaticamente.');
+    if (this.failures >= 6) this.update('');
     if (this.failures < 6 && Date.now() - this.outage >= 10_000) this.update('Atualizações interrompidas. Confira os dados antes de agir.');
     this.timer = window.setTimeout(() => this.connect(), Math.min(30_000, 1000 * 2 ** (this.failures - 1)) * (0.75 + Math.random() * 0.5));
   }

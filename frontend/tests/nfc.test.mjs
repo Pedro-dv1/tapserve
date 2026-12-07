@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { lockTag, nfcCapabilities, nfcError, verifyTag, writeTag } from '../src/features/staff/nfc.ts';
+import { lockTag, nfcCapabilities, nfcError, readTag, verifyTag, writeTag } from '../src/features/staff/nfc.ts';
 import { decodeProduct } from '../src/features/customer/menuData.ts';
 
 test('NFC writes one real URL record and reports rejected operations', async () => {
@@ -24,6 +24,24 @@ test('NFC verification waits for the actual record, rejects wrong tags and cance
   const cancelled = verifyTag(reader, url, controller.signal); controller.abort(); await assert.rejects(cancelled, { name: 'AbortError' });
   assert.equal(reader.onreading, null);
   await assert.rejects(verifyTag({ scan: async () => { throw new DOMException('', 'NotAllowedError'); } }, url, new AbortController().signal), { name: 'NotAllowedError' });
+});
+
+test('platform protects existing NDEF records and distinguishes a preview from one verifiable URL', async () => {
+  const url = 'https://example.test/a/plate';
+  const reader = { write: async (_message, options) => { assert.equal(options.overwrite, false); },
+    scan: async () => {}, onreading: null, onreadingerror: null };
+  const controller = new AbortController();
+  await writeTag(reader, url, controller.signal, false);
+  reader.write = async (_message, options) => { assert.equal(options.overwrite, true); };
+  await writeTag(reader, url, controller.signal, true);
+  const record = { recordType: 'url', data: new DataView(new TextEncoder().encode(url).buffer) };
+  const reading = readTag(reader, controller.signal);
+  reader.onreading({ message: { records: [record, { ...record, recordType: 'text' }] } });
+  assert.deepEqual(await reading, { urls: [url], singleUrl: null });
+  const readingError = readTag(reader, controller.signal);
+  reader.onreadingerror();
+  await assert.rejects(readingError, /ilegível/);
+  assert.equal(reader.onreading, null);
 });
 
 test('legacy products remain valid without video and invalid video flags fail closed', () => {

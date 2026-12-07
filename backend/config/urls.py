@@ -13,6 +13,7 @@ from apps.access.admission import (
 from apps.access.views import (
     AccessView,
     DeviceRevokeView,
+    PointBatchView,
     PointDetailView,
     PointDevicesView,
     PointIdentifierView,
@@ -76,6 +77,7 @@ from apps.orders.production import (
     SectorOptionsView,
     StaffSectorsView,
 )
+from apps.orders.reports import SalesReportView
 from apps.orders.service_requests import (
     PublicRequestCancelView,
     PublicRequestReceiptView,
@@ -91,6 +93,7 @@ from apps.orders.settlement import (
     SessionReopenView,
     SettlementCommandResultView,
     StaffSessionSettlementView,
+    StaffSessionStatementView,
 )
 from apps.orders.views import (
     ManualOrderReceiptView,
@@ -131,6 +134,7 @@ urlpatterns = [
     path(
         "api/v1/staff/sessions/<uuid:identifier>/settlement/", StaffSessionSettlementView.as_view()
     ),
+    path("api/v1/staff/sessions/<uuid:identifier>/statement/", StaffSessionStatementView.as_view()),
     path(
         "api/v1/staff/sessions/<uuid:identifier>/external-receipts/", ExternalReceiptView.as_view()
     ),
@@ -155,6 +159,7 @@ urlpatterns = [
         PublicProductPhotoView.as_view(),
     ),
     path("api/v1/admin/unit-logo/", UnitLogoView.as_view()),
+    path("api/v1/admin/reports/sales/", SalesReportView.as_view()),
     path("api/v1/admin/unit-logo/image/", UnitLogoImageView.as_view()),
     path("api/v1/public/unit-logo/image/", PublicUnitLogoView.as_view()),
     path(
@@ -204,6 +209,7 @@ urlpatterns = [
     path("api/v1/public/quote/", PublicQuoteView.as_view()),
     path("api/v1/admin/products/<uuid:identifier>/image/", ProductImageView.as_view()),
     path("api/v1/admin/service-points/", PointListView.as_view()),
+    path("api/v1/admin/service-points/batch/", PointBatchView.as_view()),
     path("api/v1/admin/service-points/menu-options/", PointMenuOptionsView.as_view()),
     path(
         "api/v1/admin/service-points/menu-options/<uuid:identifier>/",
@@ -221,6 +227,10 @@ urlpatterns = [
     path("api/v1/platform/logout/", PlatformLogoutView.as_view()),
     path("api/v1/platform/companies/", PlatformCompanyView.as_view()),
     path("api/v1/platform/units/", PlatformUnitView.as_view()),
+    path(
+        "api/v1/platform/companies/<uuid:company_id>/units/<uuid:unit_id>/service-points/",
+        include("apps.access.platform_points"),
+    ),
     path("api/v1/staff/login/", PinLoginView.as_view()),
     path("api/v1/staff/password-login/", PasswordLoginView.as_view()),
     path("api/v1/staff/me/", StaffMeView.as_view()),

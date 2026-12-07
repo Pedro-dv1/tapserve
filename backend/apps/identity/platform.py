@@ -16,6 +16,7 @@ from rest_framework.response import Response
 from apps.organizations.models import Company, Unit
 from common.api import CookieMutationAPIView, page_serializer
 from common.network import client_address
+from common.registration_mode import activation_code_mode
 
 from .models import PlatformAuditEvent, PlatformOperator
 from .serializers import StrictSerializer
@@ -72,12 +73,23 @@ class PlatformView(CookieMutationAPIView):
             raise PermissionDenied()
 
 
+def lock_platform_admin(operator):
+    # ASVS V8: recheck the effective global role under the mutation transaction.
+    current = PlatformOperator.objects.select_for_update(of=("self",)).filter(
+        pk=operator.pk, role=PlatformOperator.Role.ADMIN, active=True, user__is_active=True,
+    ).first()
+    if not current:
+        raise PermissionDenied()
+    return current
+
+
 class PlatformLoginInput(StrictSerializer):
     username = serializers.CharField(max_length=150)
     password = serializers.CharField(max_length=256, trim_whitespace=False, write_only=True)
 
 
 class PlatformIdentityOutput(serializers.Serializer):
+    activation_code = serializers.BooleanField()
     username = serializers.CharField()
     role = serializers.CharField()
 
@@ -111,7 +123,10 @@ class PlatformMeView(PlatformView):
 
     @extend_schema(responses=PlatformIdentityOutput)
     def get(self, request):
-        return Response({"username": request.user.username, "role": request.auth.role})
+        return Response({
+            "username": request.user.username, "role": request.auth.role,
+            "activation_code": activation_code_mode(),
+        })
 
 
 class PlatformLogoutView(PlatformView):
@@ -178,8 +193,12 @@ class PlatformUnitView(PlatformView):
     def get(self, request):
         from rest_framework.pagination import PageNumberPagination
 
+        units = Unit.objects.order_by("company_id", "name", "id")
+        if "company" in request.query_params:
+            company_id = serializers.UUIDField().run_validation(request.query_params["company"])
+            units = units.filter(company_id=company_id)
         pager = PageNumberPagination()
-        page = pager.paginate_queryset(Unit.objects.order_by("company_id", "name", "id"), request)
+        page = pager.paginate_queryset(units, request)
         return pager.get_paginated_response(UnitOutput(page, many=True).data)
 
     @extend_schema(request=UnitInput, responses={201: UnitOutput})

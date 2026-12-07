@@ -4,6 +4,8 @@ from apps.identity.serializers import StrictSerializer
 
 from .models import DeviceAccess, ServicePoint
 
+MAX_POINT_BATCH = 100
+
 
 class PointInput(StrictSerializer):
     menu = serializers.UUIDField(required=False)
@@ -21,6 +23,20 @@ class PointInput(StrictSerializer):
             raise serializers.ValidationError({"number": "Informe o número da mesa."})
         if data["type"] != "TABLE" and not data["name"]:
             raise serializers.ValidationError({"name": "Informe o nome do ponto."})
+        return data
+
+
+class PointBatchInput(StrictSerializer):
+    quantity = serializers.IntegerField(min_value=1, max_value=MAX_POINT_BATCH)
+    start = serializers.IntegerField(min_value=1, max_value=999999)
+    prefix = serializers.CharField(max_length=80, default="Mesa")
+    menu = serializers.UUIDField(required=False)
+    qr_enabled = serializers.BooleanField(default=True)
+    idempotency_key = serializers.UUIDField()
+
+    def validate(self, data):
+        if data["start"] + data["quantity"] - 1 > 999999:
+            raise serializers.ValidationError({"start": "A numeração não pode superar 999999."})
         return data
 
 
@@ -65,6 +81,10 @@ class PointOutput(serializers.ModelSerializer):
             "block_new_devices",
             "menu",
         ]
+
+
+class PointBatchOutput(serializers.Serializer):
+    points = PointOutput(many=True)
 
 
 class DeviceOutput(serializers.ModelSerializer):

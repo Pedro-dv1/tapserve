@@ -1,6 +1,6 @@
 # TapServe — site comercial
 
-Site independente em React/TypeScript. A comunicação apresenta a experiência NFC; planos e a antiga rota comercial com QR foram retirados. As 13 páginas comerciais têm HTML pré-renderizado. Não há formulário de contato, coleta de leads, cookies ou armazenamento da demonstração.
+Site independente em React/TypeScript. As 13 páginas comerciais têm HTML pré-renderizado e a demonstração privilegia a experiência NFC. A seleção de planos fica no aplicativo. Não há formulário de contato, coleta de leads, cookies ou armazenamento da demonstração.
 
 ## Execução local
 
@@ -13,6 +13,8 @@ npm.cmd run preview
 ```
 
 Preview de produção: **http://127.0.0.1:4321**. Escuta apenas em loopback; aceita GET/HEAD, devolve 404 reais e bloqueia escrita HTTP. Encerre com Ctrl+C.
+
+Defina `VITE_TAPSERVE_APP_ORIGIN` no ambiente do build com a origem do aplicativo. Por exemplo, use `http://127.0.0.1:5173` em um ensaio local com o aplicativo nessa porta. Em homologação aponte para a origem HTTPS. O build sem essa variável mantém os contatos de demonstração. Com a origem configurada, o site oferece cadastro e login, e o aplicativo determina a modalidade de cadastro.
 
 Desenvolvimento: `npm.cmd run dev -- --port 5180`. HMR fica desativado para manter `connect-src 'none'`; recarregue a página depois de editar. O cliente do Vite ainda pode registrar tentativas de WebSocket bloqueadas pela CSP; use o preview estático para a auditoria de produção. Alterações em `vite.config.js` exigem reiniciar o servidor.
 

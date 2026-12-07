@@ -19,7 +19,7 @@ export async function getHealth(signal: AbortSignal): Promise<Health> {
 }
 
 export type Staff = { id: string; name: string; login_code: string; role: string; active: boolean; permissions: string[] };
-export type StaffContext = { staff: Staff; company_name: string; unit_id: string; unit_name: string; auth_strength: 'pin' | 'password'; financial_access: boolean; operation_access?: boolean };
+export type StaffContext = { staff: Staff; company_name: string; unit_id: string; unit_name: string; auth_strength: 'pin' | 'password'; financial_access: boolean; operation_access?: boolean; activation_code?: boolean };
 export type Role = { id: string; name: string; permissions: string[] };
 export type StaffPage = { count: number; next: string | null; previous: string | null; results: Staff[] };
 
@@ -44,7 +44,7 @@ export function decodeContext(data: unknown): StaffContext {
   const row = record(data);
   if (row.auth_strength !== 'pin' && row.auth_strength !== 'password') throw new Error('Resposta inválida do serviço.');
   if (typeof row.financial_access !== 'boolean') throw new Error('Não foi possível verificar a autorização da assinatura.');
-  return { staff: decodeStaff(row.staff), company_name: text(row.company_name), unit_id: text(row.unit_id), unit_name: text(row.unit_name), auth_strength: row.auth_strength, financial_access: row.financial_access, operation_access: row.operation_access !== false };
+  return { staff: decodeStaff(row.staff), company_name: text(row.company_name), unit_id: text(row.unit_id), unit_name: text(row.unit_name), auth_strength: row.auth_strength, financial_access: row.financial_access, operation_access: row.operation_access !== false, activation_code: row.activation_code === true };
 }
 export function decodeRoles(data: unknown): Role[] {
   if (!Array.isArray(data)) throw new Error('Resposta inválida do serviço.');
@@ -88,7 +88,11 @@ export async function request(path: string, method = 'GET', body?: unknown, sign
       const envelope = record(await response.json()); const error = record(envelope.error);
       if (response.status === 409 && typeof error.message === 'string') message = error.message;
       if ([400, 422].includes(response.status) && typeof error.fields === 'object' && error.fields !== null) {
-        for (const [key, value] of Object.entries(record(error.fields))) {
+        const details = record(error.fields);
+        const company = details.company;
+        const inputs = typeof company === 'object' && company !== null && !Array.isArray(company)
+          ? { ...record(company), ...details } : details;
+        for (const [key, value] of Object.entries(inputs)) {
           if (Array.isArray(value) && value.every(item => typeof item === 'string')) fields[key] = value.join(' ');
           else if (typeof value === 'string') fields[key] = value;
         }

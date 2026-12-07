@@ -3,6 +3,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from apps.access.models import ServicePoint
 from apps.organizations.models import Company, Unit
+from common.registration_mode import activation_code_mode
 
 from .models import OnboardingProgress, Subscription
 
@@ -52,6 +53,8 @@ def commercial_operation_allowed(sub, unit_id):
 
 
 def company_has_financial_access(company_id, *, unit_id=None):
+    if activation_code_mode():
+        return True
     sub = Subscription.objects.select_related("commercial_contract").filter(
         company_id=company_id
     ).first()
@@ -64,6 +67,8 @@ def company_has_financial_access(company_id, *, unit_id=None):
 
 
 def require_operation(company_id, *, unit_id=None, lock=True):
+    if activation_code_mode():
+        return
     managed = (
         lock_managed_company(company_id)
         if lock
@@ -91,14 +96,16 @@ def usage_for(company_id):
 
 
 def operation_restricted(unit):
+    if activation_code_mode():
+        return False
     sub = Subscription.objects.filter(
         company_id=unit.company_id, commercial_contract__isnull=False
     ).first()
     return sub is not None and not commercial_operation_allowed(sub, unit.pk)
 
 
-def require_capacity(company_id, resource):
-    if not lock_managed_company(company_id):
+def require_capacity(company_id, resource, *, quantity=1):
+    if activation_code_mode() or not lock_managed_company(company_id):
         return
     sub = Subscription.objects.select_related("plan").filter(company_id=company_id).first()
     if not sub or not subscription_allows_access(sub):
@@ -116,7 +123,7 @@ def require_capacity(company_id, resource):
             limits["tables"] = min(
                 limits["tables"], pending.target.table_limit + pending.requested_blocks * EXTRA_TABLES,
             )
-    if resource and usage_for(company_id)[resource] >= limits[resource]:
+    if resource and usage_for(company_id)[resource] + quantity > limits[resource]:
         raise ValidationError("Limite contratado atingido.")
 
 

@@ -30,9 +30,12 @@ from apps.identity.serializers import StrictSerializer
 from apps.identity.services import complete_staff_login, rate_limit
 from apps.identity.views import context_data
 from common.api import CookieMutationAPIView
+from common.idempotency import Conflict
 from common.network import client_address
+from common.registration_mode import activation_code_mode
 
-from .models import AccountEmail, OnboardingProgress, OwnerRegistration
+from .activation import FORMAT, UNAVAILABLE, lock_available_code
+from .models import AccountEmail, ActivationCode, OnboardingProgress, OwnerRegistration
 
 User = get_user_model()
 DUMMY_PASSWORD = make_password(secrets.token_urlsafe(32))
@@ -52,7 +55,7 @@ def validated_password(password, user):
 
 
 def signup_enabled():
-    return settings.SAAS_SELF_SERVICE_ENABLED and all(
+    return (activation_code_mode() or settings.SAAS_SELF_SERVICE_ENABLED) and all(
         0 < len(version) <= 40
         for version in (settings.SAAS_TERMS_VERSION, settings.SAAS_PRIVACY_VERSION)
     )
@@ -87,11 +90,11 @@ class RegisterInput(EmailInput, ContactInput):
             "blank": "Crie uma senha para continuar.",
         },
     )
-    confirmation = serializers.CharField(max_length=256, trim_whitespace=False, required=False)
+    confirmation = serializers.CharField(max_length=256, trim_whitespace=False)
     accepted = serializers.BooleanField(error_messages={"required": TERMS_REQUIRED})
 
     def validate(self, attrs):
-        if "confirmation" in attrs and attrs["password"] != attrs["confirmation"]:
+        if attrs["password"] != attrs["confirmation"]:
             raise ValidationError({"confirmation": "As senhas precisam ser iguais."})
         if not attrs["accepted"]:
             raise ValidationError({"accepted": TERMS_REQUIRED})
@@ -135,7 +138,7 @@ class CompanyInput(StrictSerializer):
     city = serializers.CharField(max_length=100)
     state = serializers.ChoiceField(choices=STATES)
     mode = serializers.ChoiceField(choices=OnboardingProgress.Mode.choices)
-    tables = serializers.IntegerField(min_value=0, max_value=80)
+    tables: serializers.Field = serializers.IntegerField(min_value=0, max_value=80)
 
     def validate_phone(self, value):
         if not BRAZILIAN_PHONE.fullmatch(value):
@@ -145,9 +148,25 @@ class CompanyInput(StrictSerializer):
     def validate(self, attrs):
         if attrs["mode"] == "COUNTER" and attrs["tables"]:
             raise ValidationError({"tables": "O atendimento de balcão usa zero mesas."})
-        if attrs["mode"] != "COUNTER" and not attrs["tables"]:
+        if not activation_code_mode() and attrs["mode"] != "COUNTER" and not attrs["tables"]:
             raise ValidationError({"tables": "Informe ao menos uma mesa."})
         return attrs
+
+
+class ActivationCompanyInput(CompanyInput):
+    tables = serializers.HiddenField(default=0)
+
+
+class ActivationDetailsInput(StrictSerializer):
+    activation_code = serializers.RegexField(
+        FORMAT, max_length=22, write_only=True,
+        error_messages={"invalid": UNAVAILABLE, "max_length": UNAVAILABLE},
+    )
+    company = ActivationCompanyInput()
+
+
+class ActivationRegisterInput(RegisterInput, ActivationDetailsInput):
+    pass
 
 
 def validated(input_type, request):
@@ -183,36 +202,37 @@ class PublicAccountView(CookieMutationAPIView):
     permission_classes = [AllowAny]
 
 
+def create_registration(data, password_hash, *, active=False):
+    user = User.objects.create(
+        username=f"owner-{uuid.uuid4().hex}", email=data["email"],
+        password=password_hash, is_active=active,
+    )
+    return OwnerRegistration.objects.create(
+        user=user, email=data["email"], name=data.get("name", ""), phone=data.get("phone", ""),
+        terms_version=settings.SAAS_TERMS_VERSION, privacy_version=settings.SAAS_PRIVACY_VERSION,
+    )
+
+
 class RegisterView(PublicAccountView):
     def get(self, request):
-        return Response({"available": signup_enabled()})
+        return Response({"available": signup_enabled(), "activation_code": activation_code_mode()})
 
     def post(self, request):
         if not signup_enabled():
             raise PermissionDenied("Cadastro temporariamente indisponível.")
         allow_request(request, "register", limit=8)
-        data = validated(RegisterInput, request)
+        by_code = activation_code_mode()
+        data = validated(ActivationRegisterInput if by_code else RegisterInput, request)
         rate_limit("owner:registration:" + data["email"], 3, 3600)
         # Equal hashing work for new and previously registered addresses.
         password_hash = make_password(data["password"])
+        if by_code:
+            return self.register_with_code(request, data, password_hash)
         try:
             with transaction.atomic():
                 owner = OwnerRegistration.objects.filter(email__iexact=data["email"]).first()
                 if owner is None and not User.objects.filter(email__iexact=data["email"]).exists():
-                    user = User.objects.create(
-                        username=f"owner-{uuid.uuid4().hex}",
-                        email=data["email"],
-                        password=password_hash,
-                        is_active=False,
-                    )
-                    owner = OwnerRegistration.objects.create(
-                        user=user,
-                        email=data["email"],
-                        name=data.get("name", ""),
-                        phone=data.get("phone", ""),
-                        terms_version=settings.SAAS_TERMS_VERSION,
-                        privacy_version=settings.SAAS_PRIVACY_VERSION,
-                    )
+                    owner = create_registration(data, password_hash)
                     request.session["owner_signup"] = owner.pk
                 if owner and owner.verified_at is None:
                     AccountEmail.objects.create(owner=owner, kind="verify")
@@ -220,6 +240,37 @@ class RegisterView(PublicAccountView):
             # A concurrent registration won the case-insensitive identity constraint.
             pass
         return Response(status=202)
+
+    def register_with_code(self, request, data, password_hash):
+        try:
+            with transaction.atomic():
+                code = lock_available_code(data["activation_code"])
+                owner = OwnerRegistration.objects.select_for_update().filter(
+                    email__iexact=data["email"],
+                ).first()
+                if owner is None:
+                    if User.objects.filter(email__iexact=data["email"]).exists():
+                        raise Conflict("Já existe uma conta para este e-mail. Use a tela de login.")
+                    owner = create_registration(data, password_hash, active=True)
+                elif (
+                    owner.company_id or not owner.verified_at or not owner.user.is_active
+                    or Staff.objects.filter(user=owner.user).exists()
+                    or not owner.user.check_password(data["password"])
+                ):
+                    raise Conflict("Já existe uma conta para este e-mail. Use a tela de login.")
+                else:
+                    owner.terms_version = settings.SAAS_TERMS_VERSION
+                    owner.privacy_version = settings.SAAS_PRIVACY_VERSION
+                    owner.accepted_at = timezone.now()
+                    owner.save(update_fields=["terms_version", "privacy_version", "accepted_at"])
+                staff = activate_owner(code, owner, data["company"])
+                if not owner.verified_at:
+                    AccountEmail.objects.create(owner=owner, kind="verify")
+        except IntegrityError:
+            if OwnerRegistration.objects.filter(email__iexact=data["email"]).exists():
+                raise Conflict("Já existe uma conta para este e-mail. Use a tela de login.") from None
+            raise
+        return Response(owner_session(request._request, staff), status=201)
 
 
 class AccountEmailView(PublicAccountView):
@@ -262,7 +313,10 @@ class AccountTokenView(PublicAccountView):
             ):
                 raise ValidationError("Link inválido ou expirado. Solicite outro.")
             same_browser = request.session.get("owner_signup") == owner.pk
-            if self.kind == "reset" or not same_browser:
+            code_account = self.kind == "verify" and ActivationCode.objects.filter(used_by=user).exists()
+            if code_account and not user.is_active:
+                raise ValidationError("Link inválido ou expirado. Solicite outro.")
+            if self.kind == "reset" or not (same_browser or code_account):
                 password = data.get("password")
                 if not password:
                     raise ValidationError(
@@ -273,6 +327,8 @@ class AccountTokenView(PublicAccountView):
             if self.kind == "verify":
                 owner.verified_at = timezone.now()
                 owner.save(update_fields=["verified_at"])
+                if code_account:
+                    return Response(status=204)
                 user.is_active = True
             user.save(update_fields=["password", "is_active"])
         request.session.flush()
@@ -297,6 +353,8 @@ def sign_in_owner(request, owner):
         return owner_session(request, staff)
     if owner.company_id is not None:
         raise AuthenticationFailed("Credenciais inválidas.")
+    if activation_code_mode():
+        return {"needs_activation_code": True}
     request.session.flush()
     request.session["owner_provision"] = [owner.pk, owner.user.get_session_auth_hash()]
     request.session.set_expiry(900)
@@ -311,8 +369,6 @@ class OwnerLoginView(PublicAccountView):
             OwnerRegistration.objects.select_related("user")
             .filter(
                 email__iexact=data["email"],
-                verified_at__isnull=False,
-                user__is_active=True,
             )
             .first()
         )
@@ -320,12 +376,17 @@ class OwnerLoginView(PublicAccountView):
         password_hash = owner.user.password if owner and has_password else DUMMY_PASSWORD
         if not check_password(data["password"], password_hash) or not owner or not has_password:
             raise AuthenticationFailed("Credenciais inválidas.")
+        if owner.verified_at is None and not ActivationCode.objects.filter(used_by=owner.user).exists():
+            return Response({"needs_verification": True})
+        if not owner.user.is_active:
+            raise AuthenticationFailed("Credenciais inválidas.")
         return Response(sign_in_owner(request._request, owner))
 
 
 def onboarding_data(progress):
     return {
         "name": progress.company.name,
+        "unit_id": str(progress.unit_id),
         "unit_name": progress.unit.name,
         "city": progress.city,
         "state": progress.state,
@@ -362,42 +423,56 @@ class CompanyOnboardingView(PublicAccountView):
         with transaction.atomic():
             owner = self.pending_owner(request, lock=True)
             if owner.company_id is None:
-                owner.name = data.get("owner_name", owner.name)
-                owner.phone = data.get("phone", owner.phone)
-                errors = {}
-                if not owner.name.strip():
-                    errors["owner_name"] = "Informe seu nome."
-                if not owner.phone:
-                    errors["phone"] = "Informe seu telefone."
-                if errors:
-                    raise ValidationError(errors)
-                suffix = uuid.uuid4().hex[:20]
-                staff = provision_first_unit(
-                    user=owner.user,
-                    company_slug=f"comercio-{suffix}",
-                    company_name=data["name"],
-                    unit_slug="principal",
-                    unit_name=data["unit_name"],
-                    name=owner.name,
-                    login_code=f"owner-{suffix}",
-                    pin_hash=make_password(None),
-                )
-                configure_initial_points(staff.unit, data["tables"], data["mode"])
-                OnboardingProgress.objects.create(
-                    company=staff.unit.company,
-                    unit=staff.unit,
-                    city=data["city"],
-                    state=data["state"],
-                    mode=data["mode"],
-                    initial_tables=data["tables"],
-                )
-                owner.company = staff.unit.company
-                owner.save(update_fields=["company", "name", "phone"])
+                staff = provision_owner(owner, data)
             else:
                 staff = memberships(owner.user).filter(unit__company_id=owner.company_id).first()
                 if not staff:
                     raise PermissionDenied()
         return Response(owner_session(request._request, staff), status=201)
+
+
+def provision_owner(owner, data):
+    owner.name = data.get("owner_name", owner.name)
+    owner.phone = data.get("phone", owner.phone)
+    errors = {}
+    if not owner.name.strip():
+        errors["owner_name"] = "Informe seu nome."
+    if not owner.phone:
+        errors["phone"] = "Informe seu telefone."
+    if errors:
+        raise ValidationError(errors)
+    suffix = uuid.uuid4().hex[:20]
+    staff = provision_first_unit(
+        user=owner.user, company_slug=f"comercio-{suffix}", company_name=data["name"],
+        unit_slug="principal", unit_name=data["unit_name"], name=owner.name,
+        login_code=f"owner-{suffix}", pin_hash=make_password(None),
+    )
+    configure_initial_points(staff.unit, data["tables"], data["mode"])
+    OnboardingProgress.objects.create(
+        company=staff.unit.company, unit=staff.unit, city=data["city"], state=data["state"],
+        mode=data["mode"], initial_tables=data["tables"],
+    )
+    owner.company = staff.unit.company
+    owner.save(update_fields=["company", "name", "phone"])
+    return staff
+
+
+def activate_owner(code, owner, data):
+    staff = provision_owner(owner, data)
+    code.company, code.used_by, code.used_at = owner.company, owner.user, timezone.now()
+    code.save(update_fields=["company", "used_by", "used_at"])
+    AuditEvent.objects.create(
+        unit=staff.unit, staff=staff, action="ACTIVATION_CODE_USED", resource_id=str(code.pk),
+    )
+    return staff
+
+
+class ProvisionLogoutView(PublicAccountView):
+    def post(self, request):
+        validated(StrictSerializer, request)
+        if request.session.get("owner_provision"):
+            request.session.flush()
+        return Response(status=204)
 
 
 def configure_initial_points(unit, tables, mode):

@@ -315,6 +315,10 @@ def provider_checkout(kind, raw):
 
 
 def provision(contract):
+    from .services import digital_pilot_enabled
+
+    if contract.digital_pilot and not digital_pilot_enabled():
+        return
     if not checkout_available():
         return
     with transaction.atomic():

@@ -33,6 +33,7 @@ from apps.commerce.models import (
 from apps.identity.models import MfaCredential, PlatformOperator
 from apps.organizations.models import Unit
 from common.idempotency import Conflict
+from tests.test_access import approve_request
 from tests.test_saas_billing import managed, post, sandbox, verified_owner  # noqa: F401
 
 pytestmark = pytest.mark.django_db
@@ -104,6 +105,28 @@ def ready(shipment, *, online=False):
     for point in shipment.unit.servicepoint_set.order_by("number")[: shipment.quantity]:
         result.append(tag(shipment, point, Tag.State.PACKED if online else Tag.State.NUMBERED))
     return result
+
+
+@pytest.mark.usefixtures("sandbox")
+def test_activation_mode_keeps_existing_nfc_without_commercial_clearance(commercial, rep, settings):
+    unit, owner = commercial
+    _, invite = services.issue_code(rep)
+    order = services.create_order(owner, payload(unit, invite))
+    shipment = order.shipments.get(unit=unit)
+    point = unit.servicepoint_set.order_by("number").first()
+    attached, token = tag(shipment, point)
+    with pytest.raises(PermissionDenied):
+        require_operation(unit.company_id, unit_id=unit.pk)
+
+    settings.REGISTRATION_MODE = "ACTIVATION_CODE"
+    require_operation(unit.company_id, unit_id=unit.pk)
+    request = RequestFactory().post("/api/v1/public/access/")
+    request.session = {"tapserve_browser_nonce": "legacy-nfc-client"}
+    device, capability = exchange(request, token)
+    assert active_device(capability).pk == device.pk and device.tag_id == attached.pk
+    assert not UnitActivation.objects.filter(unit=unit).exists()
+    services.revoke_tag(attached, "LOST")
+    assert active_device(capability) is None
 
 
 def test_commercial_plans_and_contracted_capacity(commercial, rep):
@@ -303,8 +326,15 @@ def test_activation_billing_anchor_and_capability_revocation(commercial, rep, mo
     attached, token = rows[0]
     device, capability = exchange(request, token)
     assert active_device(capability).pk == device.pk and device.tag_id == attached.pk
+    request.session = {"tapserve_browser_nonce": "qr-client"}
+    qr_token = cipher().decrypt(bytes(attached.point.token_ciphertext)).decode()
+    admission, _ = exchange(request, qr_token)
+    approve_request(admission.pk)
+    qr_device, qr_capability = exchange(request, qr_token)
+    assert qr_device.point_id == device.point_id and qr_device.tag_id is None
     services.revoke_tag(attached, "LOST")
     assert active_device(capability) is None
+    assert active_device(qr_capability).pk == qr_device.pk
     with pytest.raises(NotFound):
         exchange(request, token)
 

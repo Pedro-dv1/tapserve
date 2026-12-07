@@ -132,12 +132,14 @@ def test_owner_registration_verification_recovery_provision_and_existing_mfa():
     payload = {
         "email": "Proprietario@example.test",
         "password": password,
+        "confirmation": password,
         "accepted": True,
     }
     assert (
         client.post(API + "/auth/register/", payload, content_type="application/json").status_code
         == 403
     )
+    assert post(client, "/auth/register/", {**payload, "confirmation": "divergente"}).status_code == 400
     assert post(client, "/auth/register/", payload).status_code == 202
     assert (
         post(client, "/auth/register/", {**payload, "email": payload["email"].lower()}).status_code
@@ -147,10 +149,9 @@ def test_owner_registration_verification_recovery_provision_and_existing_mfa():
     assert owner.terms_version == "test-terms" and owner.privacy_version == "test-privacy"
     assert not owner.name and not owner.phone
     assert not owner.user.is_active
-    assert (
-        post(client, "/auth/login/", {"email": owner.email, "password": password}).status_code
-        == 401
-    )
+    credentials = {"email": owner.email, "password": password}
+    assert post(client, "/auth/login/", credentials).json() == {"needs_verification": True}
+    assert client.get(API + "/onboarding/company/").status_code == 403
     send_account_email(AccountEmail.objects.filter(kind="verify").first().pk)
     token = urlsplit(mail.outbox[-1].body.splitlines()[2]).fragment.removeprefix("token=")
     stranger = Client(enforce_csrf_checks=True)
@@ -162,6 +163,9 @@ def test_owner_registration_verification_recovery_provision_and_existing_mfa():
     }
     assert client.get(API + "/staff/me/").status_code == 401
     assert client.get(API + "/onboarding/company/").json() == {"owner_name": "", "phone": ""}
+    assert post(client, "/onboarding/logout/", {}).status_code == 204
+    assert client.get(API + "/onboarding/company/").status_code == 403
+    assert post(client, "/auth/login/", credentials).json() == {"needs_company": True}
     company = {
         "name": "Café",
         "unit_name": "Centro",
@@ -189,7 +193,6 @@ def test_owner_registration_verification_recovery_provision_and_existing_mfa():
     prepared = list(ServicePoint.objects.filter(unit__company=owner.company).order_by("number"))
     assert [point.label for point in prepared] == ["Mesa 01", "Mesa 02", "Balcão"]
     assert all(not point.access_enabled and len(point.token_digest) == 64 for point in prepared)
-    credentials = {"email": owner.email, "password": password}
     factor = MfaCredential.objects.create(user=owner.user)
     result = post(stranger, "/auth/login/", credentials)
     assert result.status_code == 200

@@ -164,8 +164,10 @@ export default function SubscriptionStatus() {
     title = 'Mensalidade em aberto';
     description = 'Pague a cobrança Pix abaixo para manter a assinatura em dia.';
   } else if (allowed) {
-    title = sub?.status === 'ACTIVE' ? 'Pagamento confirmado' : 'Acesso disponível';
-    description = 'Seu acesso ao painel está liberado.';
+    title = sub?.digital_pilot && sub.status === 'PENDING_ACTIVATION' ? 'Ativação digital pendente' : sub?.status === 'ACTIVE' ? 'Pagamento confirmado' : 'Acesso disponível';
+    description = sub?.digital_pilot && sub.status === 'PENDING_ACTIVATION'
+      ? 'Abra o painel para revisar a configuração e acompanhar a publicação.'
+      : 'Seu acesso ao painel está liberado.';
   } else if (sub) {
     title = 'Aguardando pagamento';
     description = 'O painel será liberado quando o pagamento for confirmado.';
@@ -208,7 +210,7 @@ export default function SubscriptionStatus() {
       if (reason) void run('cancel', reason);
       else { setReasonError('Informe o motivo do cancelamento.'); focusField(source, 'reason'); }
     }}>
-      <p>{sub.commercial ? 'O cancelamento interrompe o atendimento por NFC. As plaquinhas já adquiridas ficam com você. Acompanhe a confirmação financeira nesta página.' : 'Após a confirmação do Asaas, a renovação e as cobranças em aberto serão canceladas. O acesso segue disponível durante o período pago autorizado.'}</p>
+      <p>{sub.digital_pilot ? 'O cancelamento interrompe novos atendimentos por QR Code. Acompanhe a situação financeira nesta página.' : sub.commercial ? 'O cancelamento interrompe novos atendimentos por QR Code e NFC. As plaquinhas já adquiridas ficam com você. Acompanhe a confirmação financeira nesta página.' : 'Após a confirmação do Asaas, a renovação e as cobranças em aberto serão canceladas. O acesso segue disponível durante o período pago autorizado.'}</p>
       <Field label="Motivo do cancelamento" name="reason" required maxLength={300} error={reasonError} onChange={event => {
         if (event.target.value.trim()) setReasonError('');
       }} />

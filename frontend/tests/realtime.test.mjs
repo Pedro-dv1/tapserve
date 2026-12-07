@@ -57,7 +57,7 @@ test('one socket per audience, deduplication, reconnection snapshot and complete
       sockets.at(-1).close(1006); await new Promise(resolve => setImmediate(resolve));
       if (attempt < 6) { runTimeout(); sockets.at(-1).open(); }
     }
-    assert.match(realtimeSnapshot('staff').status, /indisponíveis/);
+    assert.equal(realtimeSnapshot('staff').status, '');
     const revision = realtimeSnapshot('staff').revision;
     [...timers.values()].find(timer => timer.interval && timer.delay === 30_000).callback();
     assert.equal(realtimeSnapshot('staff').revision, revision + 1);

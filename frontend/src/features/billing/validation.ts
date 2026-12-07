@@ -9,6 +9,7 @@ const required: Record<string, string> = {
   owner_name: 'Informe seu nome.',
   phone: 'Informe seu telefone.',
   email: 'Informe seu e-mail.',
+  activation_code: 'Informe seu código de ativação.',
   password: 'Informe sua senha.',
   confirmation: 'Confirme sua senha.',
   accepted: termsRequired,

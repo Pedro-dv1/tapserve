@@ -15,6 +15,9 @@ test('only registered paths match; NFC and dynamic products retain their routes'
   for (const path of ['/cadastro', '/login', '/onboarding/', '/verificar-email', '/recuperar-senha', '/redefinir-senha', '/contratar', '/assinatura/status']) assert.equal(appRoute(path), 'owner', path);
   for (const path of ['/contratacao/pendente', '/contratacao/sucesso', '/admin/faturamento']) assert.equal(appRoute(path), 'subscription-redirect', path);
   assert.equal(appRoute('/admin/assinatura'), 'staff');
+  assert.equal(appRoute('/admin/reports'), 'staff');
+  assert.equal(appRoute(`/staff/receipt/${crypto.randomUUID()}`), 'receipt');
+  assert.equal(appRoute('/staff/receipt/invalid'), 'not-found');
   for (const path of ['/privacidade', '/privacidade/', '/termos', '/termos/']) assert.equal(appRoute(path), 'legal', path);
   for (const path of ['/termos/extra', '/privacidade/extra', '/privacidadeish']) assert.equal(appRoute(path), 'not-found', path);
 });

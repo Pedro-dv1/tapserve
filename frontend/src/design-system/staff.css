@@ -255,15 +255,8 @@
 .attendant-header { display: flex; align-items: center; gap: 16px; min-height: 80px; padding: 16px var(--staff-space); margin-bottom: 20px; background: #fff; border-bottom: 1px solid var(--border); }
 .attendant-header > img { width: 138px; height: auto; }
 .attendant-header > span { font-size: .875rem; overflow-wrap: anywhere; }
-.admin-mobile-header, .admin-mobile-logo { display: none; }
 .staff-shell button:active:not(:disabled) { opacity: 1; filter: brightness(.95); }
 @media (max-width: 767px) {
-  .admin-mobile-header { display: block; padding: 12px 16px; background: #fff; }
-  .admin-mobile-header summary { min-height: 44px; padding: 12px 0; cursor: pointer; font-weight: 650; }
-  .admin-mobile-logo { display: block; }
-  .admin-mobile-logo img { width: 118px; display: block; }
-  .admin-topbar { flex-wrap: wrap; gap: 12px; padding-block: 12px; }
-  .admin-topbar > span:nth-of-type(2) { display: none; }
   .admin-shell .staff-main { padding-bottom: 28px; }
   .attendant-header { padding: 12px 16px; gap: 12px; min-height: 72px; }
 }

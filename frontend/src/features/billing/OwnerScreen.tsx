@@ -26,8 +26,13 @@ const googleMessages: Record<string, string> = {
   mail: 'Confirme seu e-mail do TapServe para acessar essa conta.',
 };
 const form = (event: FormEvent<HTMLFormElement>) => Object.fromEntries(new FormData(event.currentTarget).entries());
+const activationSteps = ['Sua conta', 'Ativação e estabelecimento'];
 
 async function destination() {
+  if (decodeContext(await read('/staff/me/')).activation_code) {
+    window.location.replace('/admin');
+    return;
+  }
   const billing = await read<Billing>('/billing/subscription/');
   const href = billing.financial_access === true ? '/admin' :
     billing.onboarding && !billing.subscription ? '/contratar' : subscriptionStatusPath;
@@ -51,12 +56,15 @@ export default function OwnerScreen() {
   const [ownerContact, setOwnerContact] = useState<OwnerContact | null>(null);
   const [contactAttempt, retryContact] = useState(0);
   const [signup, setSignup] = useState<boolean | null>(null);
+  const [activationCode, setActivationCode] = useState<boolean | null>(null);
+  const [registerDetails, setRegisterDetails] = useState(false);
   const [google, setGoogle] = useState<boolean | null>(null);
   const [googleProfile, setGoogleProfile] = useState<GoogleProfile | null>(null);
   const [googleResolving, setGoogleResolving] = useState(['resume', 'profile'].includes(googleReturn));
   const [passwordRequired, setPasswordRequired] = useState(path === '/redefinir-senha');
   const [token] = useState(() => new URLSearchParams(window.location.hash.slice(1)).get('token') ?? '');
   const newPassword = path === '/cadastro' || passwordRequired;
+  const commercialPath = path === '/contratar' || path === subscriptionStatusPath || path === '/onboarding';
 
   const finishLogin = useCallback(async () => {
     setChallenge(null);
@@ -65,6 +73,14 @@ export default function OwnerScreen() {
     else await destination();
   }, []);
   const acceptSession = useCallback(async (value: unknown) => {
+    if (value && typeof value === 'object' && 'needs_activation_code' in value) {
+      window.location.replace('/cadastro');
+      return;
+    }
+    if (value && typeof value === 'object' && 'needs_verification' in value && value.needs_verification === true) {
+      window.location.replace('/verificar-email');
+      return;
+    }
     if (value && typeof value === 'object' && 'needs_company' in value && value.needs_company === true) {
       window.location.assign('/onboarding');
       return;
@@ -80,8 +96,13 @@ export default function OwnerScreen() {
   useEffect(() => {
     if (token || googleReturn) window.history.replaceState(null, '', window.location.pathname);
     const controller = new AbortController();
-    if (path === '/cadastro') {
-      void read<{ available: boolean }>('/auth/register/', controller.signal).then(value => setSignup(value.available)).catch(cause => {
+    if (path === '/cadastro' || commercialPath) {
+      void read<{ available: boolean; activation_code?: boolean }>('/auth/register/', controller.signal).then(value => {
+        if (controller.signal.aborted) return;
+        setSignup(value.available);
+        setActivationCode(value.activation_code === true);
+        if (commercialPath && value.activation_code) window.location.replace(path === '/onboarding' ? '/cadastro' : '/login');
+      }).catch(cause => {
         if (!controller.signal.aborted) { setSignup(false); setError(cause instanceof Error ? cause.message : 'O cadastro está indisponível.'); }
       });
     }
@@ -100,10 +121,10 @@ export default function OwnerScreen() {
       }).finally(() => { if (!controller.signal.aborted) setGoogleResolving(false); });
     }
     return () => controller.abort();
-  }, [path, token, googleReturn, acceptSession]);
+  }, [path, token, googleReturn, acceptSession, commercialPath]);
 
   useEffect(() => {
-    if (path !== '/onboarding') return;
+    if (path !== '/onboarding' || activationCode !== false) return;
     const controller = new AbortController();
     void read<OwnerContact>('/onboarding/company/', controller.signal).then(value => {
       if (!controller.signal.aborted) setOwnerContact(value);
@@ -113,7 +134,7 @@ export default function OwnerScreen() {
       setError('Não foi possível carregar os dados do responsável.');
     });
     return () => controller.abort();
-  }, [path, contactAttempt]);
+  }, [path, contactAttempt, activationCode]);
 
   function validate(source: HTMLFormElement) {
     if (submitting.current || googleAuthenticating) return false;
@@ -156,7 +177,10 @@ export default function OwnerScreen() {
         const inline = Object.fromEntries(Object.entries(cause.fields).filter(([key]) => source.elements.namedItem(key)));
         setFields(inline);
         const first = Array.from(source.elements).find(control => (control instanceof HTMLInputElement || control instanceof HTMLSelectElement) && inline[control.name]);
-        if (first instanceof HTMLInputElement || first instanceof HTMLSelectElement) focusField(source, first.name);
+        if (first instanceof HTMLInputElement || first instanceof HTMLSelectElement) {
+          if (activationCode && path === '/cadastro' && ['email', 'password', 'confirmation'].includes(first.name)) setRegisterDetails(false);
+          focusField(source, first.name);
+        }
         const other = Object.entries(cause.fields).filter(([key]) => !inline[key]).map(([, message]) => message);
         if (other.length) { setError(other.join(' ')); return; }
         if (Object.keys(inline).length) return;
@@ -176,8 +200,14 @@ export default function OwnerScreen() {
       data.accepted = String(data.accepted === 'on');
     }
     await action('form', async () => {
-      const value = await write(endpoint, data);
-      if (['/auth/login/', '/onboarding/company/', '/auth/google/resume/'].includes(endpoint)) {
+      const registeringWithCode = activationCode && ['/auth/register/', '/auth/google/resume/'].includes(endpoint);
+      const { activation_code, email, password, confirmation, accepted, ...company } = data;
+      const value = await write(endpoint, registeringWithCode ? {
+        activation_code: String(activation_code).trim().toUpperCase(),
+        ...(endpoint === '/auth/register/' ? { email, password, confirmation } : {}), accepted,
+        company: { ...company, phone: phoneValue(String(company.phone)) },
+      } : data);
+      if (registeringWithCode || ['/auth/login/', '/onboarding/company/', '/auth/google/resume/'].includes(endpoint)) {
         await acceptSession(value);
         return;
       }
@@ -204,9 +234,10 @@ export default function OwnerScreen() {
     }, source);
   }
 
+  if (commercialPath && activationCode !== false) return <OwnerFrame>{error ? <ErrorState message={error} retry={() => window.location.reload()} /> : <LoadingSkeleton variant="staff" />}</OwnerFrame>;
   if (path === '/contratar') return <Contract />;
   if (path === subscriptionStatusPath) return <SubscriptionStatus />;
-  const step = path === '/onboarding' ? 1 : path === '/cadastro' || path === '/verificar-email' ? 0 : undefined;
+  const step = path === '/onboarding' ? 1 : path === '/cadastro' && activationCode === false ? 0 : undefined;
   const feedback = <>{error && <ErrorState message={error} />}{notice && <p role="status" className="saas-notice">{notice}</p>}</>;
   if (googleResolving) return <OwnerFrame step={step}><h1>Validando o acesso</h1><LoadingSkeleton variant="staff" /></OwnerFrame>;
   if (challenge) return <OwnerFrame step={step}>{feedback}<MfaChallenge challenge={challenge} realm="staff" authenticated={() => { void action('mfa', finishLogin); }} cancel={() => {
@@ -220,22 +251,82 @@ export default function OwnerScreen() {
     }}><strong>{context.company}</strong><span>{context.unit}</span></button>)}</div>
   </OwnerFrame>;
 
+  const showActivationDetails = Boolean(activationCode && (registerDetails || googleProfile));
+  const companyFields = <>
+      <fieldset className="saas-field-group" disabled={busy}>
+        <legend>Responsável</legend>
+        <div className="saas-columns">
+          <Field label="Nome completo" name="owner_name" icon="user" placeholder="Ex.: Ana Silva" required maxLength={100} autoComplete="name" error={fields.owner_name} defaultValue={ownerContact?.owner_name ?? googleProfile?.name} />
+          <Field label="WhatsApp ou telefone" name="phone" icon="phone" placeholder="(11) 99999-9999" type="tel" inputMode="tel" required maxLength={24} autoComplete="tel" defaultValue={phoneDisplay(ownerContact?.phone ?? "")} error={fields.phone} onBlur={event => {
+            event.currentTarget.value = phoneDisplay(event.currentTarget.value);
+          }} onInput={event => {
+            if ((event.nativeEvent as InputEvent).inputType !== 'deleteContentBackward') event.currentTarget.value = phoneDisplay(event.currentTarget.value);
+          }} />
+        </div>
+      </fieldset>
+      <fieldset className="saas-field-group" disabled={busy}>
+        <legend>Estabelecimento</legend>
+        <div className="saas-columns">
+          <Field label="Nome do estabelecimento" name="name" required maxLength={120} autoComplete="organization" placeholder="Ex.: Café do Centro" error={fields.name} />
+          <Field label="Nome da primeira unidade" name="unit_name" required maxLength={120} placeholder="Ex.: Unidade Centro" error={fields.unit_name} />
+        </div>
+        <div className="saas-columns">
+          <Field label="Cidade" name="city" required maxLength={100} autoComplete="address-level2" placeholder="Ex.: São Paulo" error={fields.city} />
+          <SelectField label="Estado" name="state" required defaultValue="" error={fields.state}><option value="" disabled>Selecione</option>{states.map(state => <option key={state}>{state}</option>)}</SelectField>
+        </div>
+        <div className="saas-columns"><SelectField label="Como você atende?" name="mode" value={mode} error={fields.mode} onChange={event => {
+          setMode(event.target.value);
+          if (event.target.value === 'COUNTER') setFields(current => {
+            const next = { ...current };
+            delete next.tables;
+            return next;
+          });
+        }}>
+          <option value="TABLE">Mesas</option><option value="COUNTER">Balcão</option><option value="BOTH">Mesas e balcão</option>
+        </SelectField>{!activationCode && (mode === 'COUNTER' ? <input type="hidden" name="tables" value={0} /> : <Field label="Quantidade inicial de mesas" name="tables" type="number" inputMode="numeric" min={1} max={80} placeholder="Ex.: 12" required error={fields.tables} value={tables} onChange={event => setTables(event.target.value)} />)}</div>
+      </fieldset>
+  </>;
+
   if (path === '/cadastro') {
     const creatingWithGoogle = Boolean(googleProfile);
-    return <OwnerFrame step={0} auth>
-      <h1>{creatingWithGoogle ? 'Complete seu cadastro' : 'Crie sua conta'}</h1>
-      <p>{creatingWithGoogle ? 'Confirme o aceite para criar sua conta com o Google.' : 'Informe seu e-mail e crie uma senha para começar.'}</p>
+    const credentialsFirst = activationCode && !showActivationDetails;
+    return <OwnerFrame step={activationCode && signup ? Number(showActivationDetails) : step} stages={activationCode ? activationSteps : undefined} auth>
+      <h1>{showActivationDetails ? 'Ative seu estabelecimento' : creatingWithGoogle ? 'Complete seu cadastro' : 'Crie sua conta'}</h1>
+      <p>{showActivationDetails ? 'Informe o código de ativação recebido da nossa equipe e os dados do seu estabelecimento.' : creatingWithGoogle ? 'Confirme o aceite para criar sua conta com o Google.' : 'Informe seu e-mail e crie uma senha para começar.'}</p>
       {feedback}
       {googleMessages[googleReturn] && <p className="saas-notice" role="status">{googleMessages[googleReturn]}</p>}
       {signup === null ? <LoadingSkeleton variant="staff" /> : signup && !notice ? <>
-        <form noValidate onChange={clearField} onSubmit={event => { void submit(event, creatingWithGoogle ? '/auth/google/resume/' : '/auth/register/'); }} aria-busy={busy}>
-          {googleProfile && <p className="saas-identity"><Icon name="mail" size={18} /> <strong>{googleProfile.email}</strong></p>}
-          {!creatingWithGoogle && <Field label="E-mail" name="email" icon="mail" placeholder="seuemail@exemplo.com" type="email" required maxLength={254} autoComplete="email" error={fields.email} disabled={busy} />}
-          {!creatingWithGoogle && <Field label="Senha" name="password" placeholder="Crie uma senha forte" type="password" minLength={12} maxLength={256} required autoComplete="new-password" hint="Use pelo menos 12 caracteres e evite senhas comuns." error={fields.password} disabled={busy} />}
-          <Terms error={fields.accepted} disabled={busy} />
-          <PrimaryAction pending={pending === 'form'} disabled={busy}>{pending === 'form' ? 'Criando conta…' : 'Criar conta'}</PrimaryAction>
+        <form noValidate onChange={clearField} onSubmit={event => {
+          if (credentialsFirst) {
+            event.preventDefault();
+            if (validate(event.currentTarget)) {
+              setRegisterDetails(true);
+              focusField(event.currentTarget, 'activation_code');
+            }
+          } else void submit(event, creatingWithGoogle ? '/auth/google/resume/' : '/auth/register/');
+        }} aria-busy={busy}>
+          {creatingWithGoogle && googleProfile && <p className="saas-identity"><Icon name="mail" size={18} /> <strong>{googleProfile.email}</strong></p>}
+          {!creatingWithGoogle && <div hidden={showActivationDetails} className="saas-credentials">
+            <Field label="E-mail" name="email" icon="mail" placeholder="seuemail@exemplo.com" type="email" required maxLength={254} autoComplete="email" error={fields.email} disabled={busy} />
+            <Field label="Senha" name="password" placeholder="Crie uma senha forte" type="password" minLength={12} maxLength={256} required autoComplete="new-password" hint="Use pelo menos 12 caracteres e evite senhas comuns." error={fields.password} disabled={busy} />
+            <Field label="Confirme a senha" name="confirmation" type="password" maxLength={256} required autoComplete="new-password" error={fields.confirmation} disabled={busy} />
+          </div>}
+          <fieldset className="saas-registration-details" hidden={Boolean(credentialsFirst)} disabled={Boolean(credentialsFirst) || busy}>
+            {activationCode && <>
+              <Field label="Código de ativação" name="activation_code" placeholder="TS-XXXX-XXXX-XXXX-XXXX" required maxLength={22} autoComplete="off" autoCapitalize="characters" spellCheck={false} error={fields.activation_code} />
+              {companyFields}
+            </>}
+            <Terms error={fields.accepted} disabled={Boolean(credentialsFirst) || busy} />
+          </fieldset>
+          <PrimaryAction pending={pending === 'form'} disabled={busy}>{pending === 'form' ? 'Criando conta…' : credentialsFirst ? 'Continuar' : 'Criar conta'}</PrimaryAction>
+          {showActivationDetails && (creatingWithGoogle
+            ? <a href="/cadastro">Voltar às opções de cadastro</a>
+            : <button type="button" className="saas-secondary" disabled={busy} onClick={event => {
+              setRegisterDetails(false); setError('');
+              if (event.currentTarget.form) focusField(event.currentTarget.form, 'email');
+            }}>Voltar para e-mail e senha</button>)}
         </form>
-        {!creatingWithGoogle && <div className="saas-social"><p className="saas-divider">ou</p>
+        {!showActivationDetails && !creatingWithGoogle && <div className="saas-social"><p className="saas-divider">ou</p>
           <GoogleButton available={google} intent="signup" disabled={busy} onAuthenticating={setGoogleAuthenticating} />
         </div>}
       </> : !signup ? <p role="status">O cadastro está temporariamente indisponível.</p> : <a href="/verificar-email">Reenviar confirmação</a>}
@@ -262,40 +353,11 @@ export default function OwnerScreen() {
     <h1>Seu estabelecimento</h1><p>Informe quem administra o negócio e como funciona a primeira unidade.</p>
     {!ownerContact ? error ? <ErrorState message={error} retry={() => { setError(''); retryContact(value => value + 1); }} /> : <LoadingSkeleton variant="staff" /> : <>{feedback}
     <form noValidate onChange={clearField} onSubmit={event => { void submit(event, '/onboarding/company/'); }} aria-busy={busy}>
-      <fieldset className="saas-field-group">
-        <legend>Responsável</legend>
-        <div className="saas-columns">
-          <Field label="Nome completo" name="owner_name" icon="user" placeholder="Ex.: Ana Silva" required maxLength={100} autoComplete="name" error={fields.owner_name} defaultValue={ownerContact.owner_name} />
-          <Field label="WhatsApp ou telefone" name="phone" icon="phone" placeholder="(11) 99999-9999" type="tel" inputMode="tel" required maxLength={24} autoComplete="tel" defaultValue={phoneDisplay(ownerContact.phone)} error={fields.phone} onBlur={event => {
-            event.currentTarget.value = phoneDisplay(event.currentTarget.value);
-          }} onInput={event => {
-            if ((event.nativeEvent as InputEvent).inputType !== 'deleteContentBackward') event.currentTarget.value = phoneDisplay(event.currentTarget.value);
-          }} />
-        </div>
-      </fieldset>
-      <fieldset className="saas-field-group">
-        <legend>Estabelecimento</legend>
-        <div className="saas-columns">
-          <Field label="Nome do estabelecimento" name="name" required maxLength={120} autoComplete="organization" placeholder="Ex.: Café do Centro" error={fields.name} />
-          <Field label="Nome da primeira unidade" name="unit_name" required maxLength={120} placeholder="Ex.: Unidade Centro" error={fields.unit_name} />
-        </div>
-        <div className="saas-columns">
-          <Field label="Cidade" name="city" required maxLength={100} autoComplete="address-level2" placeholder="Ex.: São Paulo" error={fields.city} />
-          <SelectField label="Estado" name="state" required defaultValue="" error={fields.state}><option value="" disabled>Selecione</option>{states.map(state => <option key={state}>{state}</option>)}</SelectField>
-        </div>
-        <div className="saas-columns"><SelectField label="Como você atende?" name="mode" value={mode} error={fields.mode} onChange={event => {
-          setMode(event.target.value);
-          if (event.target.value === 'COUNTER') setFields(current => {
-            const next = { ...current };
-            delete next.tables;
-            return next;
-          });
-        }}>
-          <option value="TABLE">Mesas</option><option value="COUNTER">Balcão</option><option value="BOTH">Mesas e balcão</option>
-        </SelectField>{mode === 'COUNTER' ? <input type="hidden" name="tables" value={0} /> : <Field label="Quantidade inicial de mesas" name="tables" type="number" inputMode="numeric" min={1} max={80} placeholder="Ex.: 12" required error={fields.tables} value={tables} onChange={event => setTables(event.target.value)} />}</div>
-      </fieldset>
+      {companyFields}
       <PrimaryAction pending={pending === 'form'}>{pending ? 'Preparando…' : 'Preparar unidade'}</PrimaryAction>
-    </form></>}<a href="/login">Voltar ao login</a>
+    </form></>}<button className="saas-secondary" type="button" disabled={busy} onClick={() => {
+      void action('logout', async () => { await write('/onboarding/logout/', {}); window.location.replace('/login'); });
+    }}>Sair</button>
   </OwnerFrame>;
 
   const recovery = path === '/recuperar-senha';

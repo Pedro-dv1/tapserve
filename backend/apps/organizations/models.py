@@ -24,6 +24,7 @@ class Unit(models.Model):
     table_takeaway_enabled = models.BooleanField(default=False)
     leftover_packaging_enabled = models.BooleanField(default=False)
     public_pickup_enabled = models.BooleanField(default=False, editable=False)
+    new_orders_paused = models.BooleanField(default=False)
     menu_layout = models.CharField(
         max_length=9,
         choices=[("EDITORIAL", "Editorial"), ("COMPACT", "Compacto")],

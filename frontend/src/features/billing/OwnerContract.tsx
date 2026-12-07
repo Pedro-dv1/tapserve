@@ -38,6 +38,7 @@ export default function Contract() {
   const [method, setMethod] = useState('PIX');
   const [blocks, setBlocks] = useState(0);
   const [payStep, setPayStep] = useState(false);
+  const [onlineOnly, setOnlineOnly] = useState(false);
   const [busy, setBusy] = useState(false);
   const submitting = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -63,7 +64,7 @@ export default function Contract() {
       } catch (cause) {
         if (controller.signal.aborted) return;
         if (cause instanceof ApiError && cause.status === 401) { window.location.replace('/login'); return; }
-        setError(cause instanceof Error ? cause.message : 'N?o foi poss?vel consultar a contrata??o.');
+        setError(cause instanceof Error ? cause.message : 'Não foi possível consultar a contratação.');
       }
     }
     void load();
@@ -75,24 +76,26 @@ export default function Contract() {
     requestAnimationFrame(() => heading.current?.focus());
   }
 
-  async function checkout(event: FormEvent<HTMLFormElement>, plan: Plan, plans: PlanList) {
+  async function checkout(event: FormEvent<HTMLFormElement>, plan: Plan, plans: PlanList, digital: boolean) {
     event.preventDefault();
     if (submitting.current || !plans.checkout_available) return;
     const source = event.currentTarget;
     const tax = taxId.replace(/\D/g, '');
-    if (method !== 'CARD' && !taxLength.test(tax)) {
+    const payment = digital ? 'PIX' : method;
+    if (payment !== 'CARD' && !taxLength.test(tax)) {
       setTaxError(tax ? taxInvalid : 'Informe o CPF ou CNPJ para pagar com Pix.');
       focusField(source, 'tax_id');
       return;
     }
-    const quote = monthlyQuote(plan, method, blocks, plans);
+    const quote = monthlyQuote(plan, payment, blocks, plans);
     submitting.current = true; setBusy(true); setError(''); setTaxError(''); setMethodError('');
     try {
       const result = await write<Checkout>('/billing/checkouts/', {
-        plan: plan.code, method, extra_blocks: quote.quantity,
-        ...(method === 'CARD' ? {} : { tax_id: tax }),
+        plan: plan.code, method: payment, extra_blocks: quote.quantity,
+        ...(payment === 'CARD' ? {} : { tax_id: tax }),
+        ...(digital ? { digital: true, accepted: new FormData(source).has('accepted') } : {}),
       });
-      window.location.assign(result.url ?? subscriptionStatusPath);
+      window.location.assign(digital ? '/admin' : result.url ?? subscriptionStatusPath);
     } catch (cause) {
       if (cause instanceof ApiError && cause.fields.tax_id) {
         setTaxError(cause.fields.tax_id);
@@ -109,11 +112,15 @@ export default function Contract() {
   }
 
   const selected = planList?.plans.find(plan => plan.code === planCode);
+  const digital = Boolean(selected && !selected.internal && planList?.digital_pilot && (onlineOnly || !planList.physical_checkout));
   return <OwnerFrame step={payStep ? 3 : 2} wide>
     <h1 ref={heading} tabIndex={-1}>{payStep ? 'Forma de pagamento' : 'Escolha seu plano'}</h1>
     <p>{payStep ? 'Escolha como pagar a mensalidade do TapServe.' : 'A capacidade é compartilhada por todas as unidades da sua empresa.'}</p>
     {error && <ErrorState message={error} {...(!planList ? { retry: () => setAttempt(value => value + 1) } : {})} />}
-    {!planList ? !error && <LoadingSkeleton variant="staff" /> : !payStep ? <form className="saas-contract-form" noValidate onSubmit={event => {
+    {payStep && selected && !selected.internal && planList?.digital_pilot && planList.physical_checkout && <label>
+      <input type="checkbox" checked={onlineOnly} disabled={busy} onChange={event => { setOnlineOnly(event.target.checked); setError(''); }} /> Participar do piloto por QR Code
+    </label>}
+    {!planList ? !error && <LoadingSkeleton variant="staff" /> : planList.plans.length === 0 ? <p role="status">A contratação está temporariamente indisponível.</p> : !payStep ? <form className="saas-contract-form" noValidate onSubmit={event => {
       event.preventDefault();
       if (selected) changeStep(true);
       else { setPlanError(planRequired); focusField(event.currentTarget, 'plan'); }
@@ -153,27 +160,29 @@ export default function Contract() {
           <PrimaryAction>Escolher forma de pagamento <Icon name="arrow" size={18} /></PrimaryAction>
         </div>
       </div>
-    </form> : selected && planList.physical_checkout && !selected.internal ? <>
+    </form> : selected && planList.physical_checkout && !selected.internal && !digital ? <>
       <PhysicalCheckout plan={selected.code} blocks={blocks} monthly={monthlyQuote(selected, 'PIX', blocks, planList).total} limit={selected.unit_limit} />
       <button className="saas-secondary" type="button" onClick={() => changeStep(false)}>Voltar aos planos</button>
-    </> : selected && <form className="saas-contract-form" noValidate onSubmit={event => { void checkout(event, selected, planList); }} aria-busy={busy}>
+    </> : selected && <form className="saas-contract-form" noValidate={!digital} onSubmit={event => { void checkout(event, selected, planList, digital); }} aria-busy={busy}>
       <div className="saas-contract-grid">
         <div className="saas-contract-content">
           {planList.sandbox && <p className="saas-notice">Ambiente de homologação do Asaas.</p>}
-          <fieldset className="saas-methods"><legend className="sr-only">Métodos disponíveis</legend>
+          {digital ? <><p>Pix mensal. A primeira mensalidade vence um mês após a ativação da primeira unidade.</p><label>
+            <input type="checkbox" name="accepted" required /> Aceito a assinatura e a cobrança mensal nestas condições.
+          </label></> : <fieldset className="saas-methods"><legend className="sr-only">Métodos disponíveis</legend>
             {methods.filter(item => item.code !== 'PIX_OFFER' || planList.pix_offer).map(item => <label key={item.code}>
               <span className="saas-method-icon"><Icon name={item.icon} size={22} /></span>
               <span className="saas-method-description"><strong>{item.name}</strong>{item.help}</span>
               <input type="radio" name="method" checked={method === item.code} disabled={busy} aria-invalid={methodError ? true : undefined} aria-describedby={methodError ? 'method-error' : undefined} onChange={() => { setMethod(item.code); setTaxError(''); setMethodError(''); }} />
             </label>)}
             {methodError && <p className="saas-field-error" id="method-error">{methodError}</p>}
-          </fieldset>
-          {method !== 'CARD' && <Field label="CPF ou CNPJ para cobrança" name="tax_id" inputMode="numeric" placeholder="Digite o CPF ou CNPJ" maxLength={18} required error={taxError} disabled={busy} value={taxId} onChange={event => {
+          </fieldset>}
+          {(digital || method !== 'CARD') && <Field label="CPF ou CNPJ para cobrança" name="tax_id" inputMode="numeric" placeholder="Digite o CPF ou CNPJ" maxLength={18} required error={taxError} disabled={busy} value={taxId} onChange={event => {
             setTaxId(event.target.value);
             if (taxLength.test(event.target.value.replace(/\D/g, ''))) setTaxError('');
           }} />}
         </div>
-        <div className="saas-contract-side"><Summary plan={selected} plans={planList} method={method} blocks={blocks} />
+        <div className="saas-contract-side"><Summary plan={selected} plans={planList} method={digital ? 'PIX' : method} blocks={blocks} />
           {!planList.checkout_available && <p role="status" className="saas-notice">O checkout está indisponível neste ambiente. Você pode revisar o plano e os valores.</p>}
           <PrimaryAction pending={busy} disabled={!planList.checkout_available}>{busy ? 'Preparando…' : 'Confirmar contratação'}<Icon name="arrow" size={18} /></PrimaryAction>
           <button className="saas-secondary" type="button" onClick={() => changeStep(false)} disabled={busy}><Icon name="back" size={16} />Voltar aos planos</button>

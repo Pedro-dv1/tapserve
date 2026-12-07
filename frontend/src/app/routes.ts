@@ -14,8 +14,9 @@ export function appRoute(path: string) {
   if (/^\/(?:cadastro|login|verificar-email|recuperar-senha|redefinir-senha|onboarding|contratar|assinatura\/status)\/?$/.test(path)) return 'owner';
   if (/^\/(privacidade|termos)\/?$/.test(path)) return 'legal';
   if (/^\/a\/[^/]+\/?$/.test(path) || customerRoute(path).tab !== 'not-found') return 'customer';
+  if (/^\/staff\/receipt\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\/?$/i.test(path)) return 'receipt';
   if (/^\/staff(?:\/(?:login|points|menu|operation|orders|calls|more|production|settings))?\/?$/.test(path)) return 'staff';
-  if (/^\/admin(?:\/(?:staff|points|menu|operation|orders|calls|production|settings|assinatura))?\/?$/.test(path)) return 'staff';
+  if (/^\/admin(?:\/(?:staff|points|menu|operation|orders|calls|production|settings|assinatura|reports))?\/?$/.test(path)) return 'staff';
   if (/^\/platform\/?$/.test(path)) return 'platform';
   return path === '/' ? 'health' : 'not-found';
 }

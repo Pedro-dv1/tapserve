@@ -330,6 +330,39 @@ def gis_submit(client, nonce, credential):
 
 
 @pytest.mark.django_db
+def test_gis_activation_creates_owner_only_after_valid_invitation(google, settings):
+    from apps.billing.models import ActivationCode
+    from tests.test_activation_codes import generate, operator, registration
+
+    settings.REGISTRATION_MODE = "ACTIVATION_CODE"
+    settings.SAAS_SELF_SERVICE_ENABLED = False
+    invite = generate(operator())[0]
+    client = Client(enforce_csrf_checks=True)
+    nonce = gis_start(client, "signup")["nonce"]
+    credential = google[2]({"nonce": nonce})
+    response = gis_submit(client, nonce, credential)
+    assert response.status_code == 200 and response.json()["next"] == "/cadastro?google=profile"
+    profile = client.get(ROOT + "resume/").json()["profile"]
+    assert profile["email"] == "dona@example.test"
+    assert not OwnerRegistration.objects.exists()
+    company = registration(invite["code"])["company"]
+    body = {"company": company, "accepted": True}
+    assert post(client, ROOT + "resume/", body).status_code == 400
+    assert post(client, ROOT + "resume/", {**body, "activation_code": "TS-AAAA-BBBB-CCCC-DDDD"}).status_code == 400
+    assert post(client, ROOT + "resume/", {**body, "activation_code": invite["code"], "email": "other@example.test"}).status_code == 400
+    assert not OwnerRegistration.objects.exists()
+    body["activation_code"] = invite["code"]
+    assert post(Client(enforce_csrf_checks=True), ROOT + "resume/", body).status_code == 403
+    result = post(client, ROOT + "resume/", body)
+    assert result.status_code == 201, result.content
+    owner = GoogleIdentity.objects.get().owner
+    assert owner.verified_at and owner.company.units.get().name == "Centro"
+    assert not owner.user.has_usable_password()
+    assert ActivationCode.objects.get().used_by_id == owner.user_id
+    assert post(client, ROOT + "resume/", body).status_code == 403
+
+
+@pytest.mark.django_db
 @pytest.mark.parametrize("method", ["CARD", "PIX", "PIX_OFFER"])
 def test_gis_signup_reaches_company_plans_and_checkout(google, settings, monkeypatch, method):
     settings.GOOGLE_OAUTH_CLIENT_SECRET = ""

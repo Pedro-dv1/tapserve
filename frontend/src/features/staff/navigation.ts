@@ -13,6 +13,7 @@ const adminNavigation: StaffPage[] = [
   { href: '/admin/menu', label: 'Cardápio', icon: 'book', group: 'Gestão', permissions: ['MANAGE_MENU'], strong: true },
   { href: '/admin/points', label: 'Pontos de atendimento', icon: 'table', group: 'Gestão', permissions: ['MANAGE_SERVICE_POINTS'], strong: true },
   { href: '/admin/staff', label: 'Funcionários', icon: 'users', group: 'Gestão', permissions: ['MANAGE_STAFF'], strong: true },
+  { href: '/admin/reports', label: 'Relatórios', icon: 'receipt', group: 'Gestão', permissions: ['VIEW_REPORTS'], strong: true },
   { href: '/admin/settings', label: 'Configurações', icon: 'edit', group: 'Gestão', permissions: ['MANAGE_SETTINGS'], strong: true },
 ];
 // The attendant experience owns a separate menu and never inherits management links.
@@ -30,7 +31,7 @@ const ownerNavigation: StaffPage[] = [
 
 export function staffPages(context: StaffContext) {
   const pages = context.staff.role === 'OWNER' ? [...ownerNavigation, ...adminNavigation] : isManagement(context) ? adminNavigation : attendantNavigation;
-  return pages.filter(page => (page.group !== 'Expediente' || context.operation_access !== false) && (!page.strong || context.auth_strength === 'password') && page.permissions.every(permission => context.staff.permissions.includes(permission)));
+  return pages.filter(page => (!context.activation_code || page.href !== '/admin/assinatura') && (page.group !== 'Expediente' || context.operation_access !== false) && (!page.strong || context.auth_strength === 'password') && page.permissions.every(permission => context.staff.permissions.includes(permission)));
 }
 
 export function staffHome(context: StaffContext) {
@@ -43,6 +44,7 @@ export function staffPath(context: StaffContext, path: string) {
   if (!isManagement(context)) return path === '/staff' ? staffHome(context) : path;
   if (path === '/staff') return '/admin/staff';
   if (path === '/admin' && context.staff.role === 'OWNER' && context.auth_strength === 'password') return path;
+  if (path === '/admin/assinatura' && context.activation_code) return '/admin';
   if (path === '/admin' || path === '/staff/more') return staffHome(context);
   return path.replace(/^\/staff\//, '/admin/');
 }

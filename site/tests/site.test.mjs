@@ -30,7 +30,7 @@ test('13 prerendered routes, semantic content, local images/links, legal guards 
     assert.match(html, /id="site-preloader"[^>]*\bhidden\b/);
     assert.match(html, /assets\/brand\/loader\.js/);
     for (const [, url] of html.matchAll(/(?:src|href)="(\/[^"#?]*)/g)) {
-      if (url === '/' || (url === '/cadastro' && appRoute(url) === 'owner')) continue;
+      if (url === '/') continue;
       const local = new URL(`dist${url.startsWith('/assets/') || url.endsWith('.html') ? url : `${url}/index.html`}`, root);
       assert.ok(existsSync(local), `${route.path}: ${url}`);
     }
@@ -48,6 +48,18 @@ test('13 prerendered routes, semantic content, local images/links, legal guards 
   assert.ok(!existsSync(new URL('dist/cookies', root)));
   assert.ok(!existsSync(new URL('dist/termos-assinatura', root)));
   assert.match(readFileSync(new URL('dist/robots.txt', root), 'utf8'), /Disallow: \//);
+});
+test('account actions use the configured application origin and registered routes', () => {
+  const homepage = readFileSync(new URL('dist/index.html', root), 'utf8');
+  const origin = process.env.VITE_TAPSERVE_APP_ORIGIN?.trim();
+  if (origin) {
+    for (const path of ['/cadastro', '/login']) {
+      assert.equal(appRoute(path), 'owner');
+      assert.ok(homepage.includes(`href="${new URL(path, origin).href}"`));
+    }
+  } else {
+    assert.doesNotMatch(homepage, /href="\/(?:cadastro|login|contratar)"/);
+  }
 });
 test('contact destinations and contextual text are exact and contain no visitor data', () => {
   assert.equal(contact.email, 'mailto:pedrocarrega5@gmail.com');

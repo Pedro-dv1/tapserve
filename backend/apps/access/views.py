@@ -1,7 +1,6 @@
 from datetime import timedelta
 
 from django.conf import settings
-from django.http import HttpResponse
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema
 from rest_framework.authentication import BaseAuthentication
@@ -14,6 +13,7 @@ from apps.catalog.models import Menu
 from apps.catalog.serializers import MenuOutput
 from apps.identity.permissions import IsActiveStaff
 from apps.identity.serializers import ListQuery
+from apps.identity.services import rate_limit
 from apps.organizations.services import logo_response, logo_url
 from common.api import CookieMutationAPIView, page_serializer
 
@@ -22,6 +22,8 @@ from .serializers import (
     AccessInput,
     DeviceOutput,
     IdentifierInput,
+    PointBatchInput,
+    PointBatchOutput,
     PointInput,
     PointOutput,
     PointUpdateInput,
@@ -37,6 +39,7 @@ from .services import (
     connected_devices,
     create_point,
     exchange,
+    filter_points,
     point_url,
     revoke_device,
 )
@@ -56,13 +59,9 @@ class PointListView(CookieMutationAPIView):
     def get(self, request):
         query = ListQuery(data=request.query_params)
         query.is_valid(raise_exception=True)
-        points = ServicePoint.objects.filter(unit=request.auth.staff.unit).order_by("name", "id")
-        if query.validated_data["search"]:
-            points = points.filter(name__icontains=query.validated_data["search"])
-        if "active" in query.validated_data:
-            points = points.filter(active=query.validated_data["active"] == "true")
+        points = filter_points(ServicePoint.objects.filter(unit=request.auth.staff.unit), query.validated_data)
         pager = PageNumberPagination()
-        page = pager.paginate_queryset(points, request)
+        page = pager.paginate_queryset(points.order_by("name", "id"), request)
         return pager.get_paginated_response(PointOutput(page, many=True).data)
 
     @extend_schema(request=PointInput, responses={201: PointOutput})
@@ -70,6 +69,17 @@ class PointListView(CookieMutationAPIView):
         serializer = PointInput(data=request.data)
         serializer.is_valid(raise_exception=True)
         return Response(create_point(request.auth, serializer.validated_data), status=201)
+
+
+class PointBatchView(CookieMutationAPIView):
+    permission_classes = [CanManagePoints]
+
+    @extend_schema(request=PointBatchInput, responses={201: PointBatchOutput})
+    def post(self, request):
+        rate_limit(f"point-batch:{request.auth.staff.id}", 15, 60)
+        serializer = PointBatchInput(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        return Response(create_point(request.auth, serializer.validated_data, batch=True), status=201)
 
 
 class PointMenuOptionsView(CookieMutationAPIView):
@@ -129,18 +139,14 @@ class PointUrlView(CookieMutationAPIView):
 class PointQrView(PointUrlView):
     @extend_schema(responses={(200, "image/svg+xml"): bytes})
     def get(self, request, identifier):
-        import qrcode
-        from qrcode.image.svg import SvgPathFillImage
+        from .qr import qr_response
 
         point = ServicePoint.objects.filter(
             id=identifier, unit=request.auth.staff.unit, qr_enabled=True
         ).first()
         if point is None:
             raise NotFound()
-        svg = qrcode.make(point_url(point), image_factory=SvgPathFillImage).to_string()
-        response = HttpResponse(svg, content_type="image/svg+xml")
-        response["Content-Disposition"] = f'attachment; filename="tapserve-point-{point.id}.svg"'
-        return response
+        return qr_response(point, "svg", f"tapserve-point-{point.id}")
 
 
 class PointIdentifierView(CookieMutationAPIView):

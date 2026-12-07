@@ -57,6 +57,7 @@ def requires_mfa(staff):
 
         return not OwnerRegistration.objects.filter(
             user_id=staff.user_id, company_id=staff.unit.company_id, verified_at__isnull=False,
+            user__redeemed_activation_code__isnull=True,
         ).exists()
     return (
         staff.role.name == "ADMIN"

@@ -16,6 +16,7 @@ from apps.billing.models import (
 )
 from apps.billing.reconcile import claim_reconciliation, reconcile_subscription
 from apps.billing.webhooks import process_event
+from common.registration_mode import activation_code_mode
 
 logger = logging.getLogger("tapserve.billing")
 LOCK_ID = 69368228630
@@ -38,9 +39,24 @@ class Command(BaseCommand):
                 cursor.execute("SELECT pg_advisory_unlock(%s)", [LOCK_ID])
 
     def run(self):
+        now = timezone.now()
+        if not activation_code_mode():
+            self.run_commerce(now)
+        account_ids = (
+            AccountEmail.objects.filter(
+                sent_at__isnull=True,
+                attempts__lt=8,
+                created_at__gte=now - timedelta(hours=1),
+            )
+            .order_by("attempts", "pk")
+            .values_list("pk", flat=True)[:30]
+        )
+        for identifier in list(account_ids):
+            jobs.send_account_email(identifier)
+
+    def run_commerce(self, now):
         from apps.commerce import jobs as commerce_jobs
 
-        now = timezone.now()
         events = (
             WebhookEvent.objects.filter(
                 processed_at__isnull=True,
@@ -85,17 +101,6 @@ class Command(BaseCommand):
                         self.provider_job(reconcile_subscription, sub)
         jobs.expire_canceled_periods()
         jobs.queue_notifications()
-        account_ids = (
-            AccountEmail.objects.filter(
-                sent_at__isnull=True,
-                attempts__lt=8,
-                created_at__gte=now - timedelta(hours=1),
-            )
-            .order_by("attempts", "pk")
-            .values_list("pk", flat=True)[:30]
-        )
-        for identifier in list(account_ids):
-            jobs.send_account_email(identifier)
         bill_ids = (
             BillingNotification.objects.filter(
                 sent_at__isnull=True,

@@ -1,5 +1,33 @@
 # Relatório de testes do release
 
+## Validação da jornada de uma conta nova
+
+Dados sintéticos em PostgreSQL 17 isolado, com e-mail local e respostas controladas do Asaas. O aplicativo não recebeu credenciais comerciais reais.
+
+A primeira tentativa de linha de base teve 78 aprovações, 3 skips e 255 erros de infraestrutura e configuração. O laboratório PostgreSQL anterior estava desligado. Depois de iniciar um cluster descartável novo, a rodada integral intermediária registrou **321 aprovações, 4 falhas, 3 skips e 9 erros**. As falhas compreenderam uma expectativa de admissão QR posteriormente corrigida e três casos com WebSocket. Oito erros ocorreram na criação dos diretórios temporários do Windows e um ocorreu numa fixture durante a rodada intermediária, que atravessou a inclusão da migração de pausa. Os três skips eram dois perfis opt-in e o Asaas Sandbox.
+
+Na repetição com o código final, o caso de concorrência em pedido misto que falhara na fixture passou. Permaneceram três timeouts de WebSocket e oito erros de diretório temporário, mesmo com `--basetemp` apontando para um diretório novo do workspace. A rodada de cinco casos de pedidos e fechamento concorrentes também passou. As contagens das baterias direcionadas podem se sobrepor.
+
+| Comando ou cenário | Resultado observado |
+| --- | --- |
+| `python -m pytest -q -p no:cacheprovider --tb=short` em `test_digital_pilot.py` e nos casos de ativação física, cadastro e fechamento | **4 aprovados**, sem falhas ou skips. Cobriram confirmação de e-mail, retomada, checkout repetido, catálogo, publicação, QR, pedido repetido, pausa, produção, recebimentos parciais, fechamento, demonstrativo, relatório e reutilização da mesa. Também conferiram a negativa de acesso ao demonstrativo fora da unidade e a convivência lógica entre QR e NFC. |
+| `python -m pytest -q -p no:cacheprovider --tb=short` em `test_policy_http_concurrency.py`, `test_orders.py`, `test_settlement.py` e `test_v2_migrations.py` | **18 aprovados**, sem falhas ou skips. Inclui solicitações concorrentes com chave idempotente, divergência de versão, recebimentos, fechamento, revogação e upgrade de dados legados. |
+| Regressão direcionada de cadastro, cobrança, comércio, intervenções, fechamento e realtime nativo | 45 aprovados, 2 falhas e 1 skip. A falha do teste de QR era uma expectativa incorreta sobre a admissão e passou na repetição. O teste de notificação entre processos expirou após abrir as conexões e confirmar o pedido. O mesmo caso expirou numa cópia separada do `HEAD` (`fa00507`). O skip corresponde ao Asaas Sandbox opt-in. |
+| `python manage.py check`, `python manage.py makemigrations --check --dry-run`, `ruff check .`, `mypy apps common config` e `pip check` | Passaram. As duas migrações foram aplicadas em PostgreSQL vazio. |
+| `npm.cmd test`, `npm.cmd run lint`, `npm.cmd run typecheck` e `npm.cmd run build` no aplicativo | 73 testes passaram. Lint, tipos e build padrão passaram. Tentativas intermediárias do build falharam ao criar subprocessos no Windows. |
+| `npm.cmd run lint`, `npm.cmd run typecheck`, `npm.cmd test` no site | Lint e tipos passaram. A linha de base do site teve 15 aprovações. Após a mudança, dois testes do HTML leram o `dist` anterior, que ainda continha `/cadastro` relativo. O build padrão do site falhou abrindo subprocesso com `EPERM`. A renderização SSR isolada com esbuild verificou 13 rotas e os links nas duas configurações de origem. |
+| `npm.cmd run test:e2e` e `npm.cmd run test:ui` | O lançamento do Chrome falhou com `spawn EPERM`. O MCP Playwright abriu o cadastro e mostrou confirmação de senha e Google desabilitado. A política de autorização bloqueou o preenchimento automático da conta de teste. |
+| `npm audit --package-lock-only`, `pip_audit -r requirements.lock --no-deps --disable-pip` | O npm reportou zero avisos para ambos os locks. O audit Python encontrou o proxy indisponível ao consultar advisories do PyPI. |
+| `npm.cmd run check:release` | O gate bloqueou publicação pelas seis aprovações ausentes. |
+| `python -B scripts/check_secrets.py` e `python -B scripts/extract_architecture.py` | Zero ocorrências da varredura por padrões e 35 requisitos rastreáveis. |
+| Inicialização com `config.settings.prod` e `TAPSERVE_DIGITAL_PILOT_ENABLED=true` | O perfil de produção recusou a flag. |
+
+O aceite no navegador permanece pendente para os dez cenários, inclusive a entrada pelo site, concorrência de dispositivos, reconexão, irregularidade comercial e apresentação da notinha. A cobertura PostgreSQL e a inspeção em navegador são evidências distintas. A validação física de NFC e impressão, o SMTP, o Asaas Sandbox e o CI remoto seguem pendentes.
+
+Um ensaio de controle com duas conexões diretas ao PostgreSQL descartável ficou sem entregar `LISTEN/NOTIFY` nos clientes síncrono e assíncrono. Isso reproduziu o sintoma do transporte antes de Django ou Daphne. O transporte nativo deve ser repetido no runner Linux e em homologação.
+
+## Registro de validações anteriores
+
 Execução local em Windows, Python 3.12.10, Node 24.19.0, npm 11.17.0, PostgreSQL 17. Os comandos que usaram banco foram direcionados a um laboratório identificado de loopback. O pytest abriu schema exclusivo em banco descartável.
 
 | Comandos | Evidência local |

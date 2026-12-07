@@ -9,6 +9,7 @@ from rest_framework.response import Response
 
 from apps.access.serializers import ReasonInput
 from common.api import CookieMutationAPIView, page_serializer
+from common.registration_mode import activation_code_mode
 
 from .authentication import StaffIdentity
 from .models import AuditEvent, Role, Staff
@@ -40,6 +41,7 @@ def context_data(staff: Staff, strong: bool) -> dict:
         "auth_strength": "password" if strong else "pin",
         "financial_access": company_has_financial_access(staff.unit.company_id),
         "operation_access": not operation_restricted(staff.unit),
+        "activation_code": activation_code_mode(),
     }
 
 

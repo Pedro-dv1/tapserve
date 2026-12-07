@@ -125,6 +125,7 @@ def test_upgrade_and_reverse_preserve_legacy_order_history():
         executor.migrate(latest)
         current = executor.loader.project_state(latest).apps
         migrated = current.get_model("orders", "OrderItem").objects.get(id=item.id)
+        assert current.get_model("organizations", "Unit").objects.get(id=unit.id).new_orders_paused is False
         assert migrated.fulfillment_mode == "DINE_IN"
         assert migrated.snapshot == snapshot and migrated.status == "DELIVERED"
         assert migrated.line_total == Decimal("20.00")

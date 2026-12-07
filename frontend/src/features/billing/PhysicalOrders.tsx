@@ -18,7 +18,7 @@ export type PhysicalOrder = {
   freight_cents: number; total_cents: number | null; checkout_url: string | null;
   can_pix: boolean; shipments: Shipment[];
 };
-type Contract = { first_due: string | null; sync_state: string; method: string; card_authorized: boolean; cancel_requested: boolean };
+type Contract = { digital_pilot?: boolean; first_due: string | null; sync_state: string; method: string; card_authorized: boolean; cancel_requested: boolean };
 type Commerce = {
   enabled: boolean; shipping_ready: boolean; plate_cents: number | null; card_recurring: boolean; pix_offer: boolean;
   current_unit: string; unit_active: boolean | null; units: { id: string; name: string }[];
@@ -202,6 +202,8 @@ export default function PhysicalOrders({ admin = false, bar = false }: { admin?:
   }
   if (!data?.contract) return null;
   const contract = data.contract;
+  const canBuy = !contract.cancel_requested && (!contract.digital_pilot || (data.enabled && contract.sync_state === 'SYNCED'));
+  if (contract.digital_pilot && data.orders.length === 0 && (!admin || !canBuy)) return null;
   const pending = [...data.orders].reverse().flatMap(order => order.shipments).find(row => row.unit === data.current_unit && !row.disputed_at && !row.accepted_at && !row.delivered_at);
   if (bar) {
     if (!pending || data.unit_active || contract.cancel_requested) return null;
@@ -268,7 +270,7 @@ export default function PhysicalOrders({ admin = false, bar = false }: { admin?:
         </form>
       </details>)}
     </article>)}
-    {admin && !contract.cancel_requested && <>
+    {admin && canBuy && <>
       <button type="button" className="saas-secondary" onClick={() => setMore(!more)} aria-expanded={more}>{more ? 'Fechar novo pedido' : 'Comprar mais plaquinhas'}</button>
       {more && <PhysicalCheckout monthly={0} />}
     </>}
