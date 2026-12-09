@@ -3,6 +3,31 @@ import uuid
 from django.db import models
 
 
+class ServiceShift(models.Model):
+    unit = models.ForeignKey("organizations.Unit", on_delete=models.PROTECT)
+    opened_at = models.DateTimeField(auto_now_add=True)
+    closed_at = models.DateTimeField(null=True)
+    opened_by = models.ForeignKey(
+        "identity.Staff", on_delete=models.PROTECT, null=True, related_name="+"
+    )
+    closed_by = models.ForeignKey(
+        "identity.Staff", on_delete=models.PROTECT, null=True, related_name="+"
+    )
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["unit"], condition=models.Q(closed_at__isnull=True),
+                name="one_open_service_shift_per_unit",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(closed_at__isnull=True, closed_by__isnull=True) |
+                models.Q(closed_at__gte=models.F("opened_at"), closed_by__isnull=False),
+                name="service_shift_closure_valid",
+            ),
+        ]
+
+
 class ServiceSession(models.Model):
     class State(models.TextChoices):
         OPEN = "OPEN"

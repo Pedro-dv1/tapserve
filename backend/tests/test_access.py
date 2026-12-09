@@ -170,30 +170,18 @@ def test_five_device_limit_is_atomic_under_ten_browsers(identity_data, point_dat
     point, token = point_data
     barrier = Barrier(10)
 
-    from apps.access.admission import decide_admission
-    from apps.identity.authentication import StaffIdentity
-
-    staff = identity_data[1]
-    identity = StaffIdentity(
-        staff, True, frozenset(staff.permissions.values_list("code", flat=True))
-    )
     requests = []
     for _ in range(10):
         request = RequestFactory().post("/api/v1/public/access/")
         request.session = {"tapserve_browser_nonce": secrets.token_urlsafe(32)}
-        admission, capability = exchange(request, token)
-        assert capability is None
-        requests.append((request, admission.id))
+        requests.append(request)
     assert DeviceAccess.objects.count() == 0
 
     def attempt(index):
         close_old_connections()
-        request, admission_id = requests[index]
+        request = requests[index]
         barrier.wait(timeout=10)
         try:
-            decide_admission(
-                identity, admission_id, {"idempotency_key": uuid.uuid4(), "status": "APPROVED"}
-            )
             exchange(request, token)
             return 200
         except APIException as error:

@@ -12,11 +12,18 @@ class SuppressRequestDetails(logging.Filter):
 
 class JsonFormatter(logging.Formatter):
     def format(self, record: logging.LogRecord) -> str:
-        entry = {"level": record.levelname, "logger": record.name, "event": record.getMessage()}
+        entry: dict[str, object] = {
+            "level": record.levelname, "logger": record.name, "event": record.getMessage(),
+        }
         entry["timestamp"] = datetime.fromtimestamp(record.created, UTC).isoformat()
+        if record.name == "tapserve.realtime":
+            entry["process_id"] = record.process
         for key in (
             "request_id",
             "status",
+            "event_id",
+            "database_pid",
+            "notification_channel",
             "method",
             "error_type",
             "endpoint",

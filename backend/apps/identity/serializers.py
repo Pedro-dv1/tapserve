@@ -94,6 +94,8 @@ class StaffOutput(serializers.ModelSerializer):
 
 
 class ContextOutput(serializers.Serializer):
+    continuation_only = serializers.BooleanField()
+    shift_open = serializers.BooleanField()
     staff = StaffOutput()
     company_name = serializers.CharField()
     unit_id = serializers.UUIDField()

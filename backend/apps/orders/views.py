@@ -16,7 +16,7 @@ from apps.catalog.serializers import PublicMenuProductOutput
 from apps.catalog.services import point_menu
 from apps.catalog.views import popular_products
 from apps.identity.models import IdempotencyRecord
-from apps.identity.permissions import IsOperationalStaff, require_permission
+from apps.identity.permissions import CanConcludeOperation, IsOperationalStaff, require_permission
 from apps.identity.serializers import StrictSerializer
 from apps.identity.services import rate_limit
 from common.api import CookieMutationAPIView, page_serializer
@@ -40,6 +40,7 @@ from .services import (
     session_data,
     submit_order,
 )
+from .shifts import customer_ordering_open
 
 
 class OperationQuery(StrictSerializer):
@@ -178,6 +179,7 @@ class ManualOrderReceiptView(CookieMutationAPIView):
             return Response(result)
 
 
+
 class PublicSessionView(PublicView):
     @extend_schema(responses=PublicSessionContext)
     def get(self, request):
@@ -197,6 +199,7 @@ class PublicSessionView(PublicView):
                 "point_status": "OCCUPIED" if session else "FREE",
                 "point": PointOutput(request.auth.point).data,
                 "leftover_packaging_enabled": request.auth.point.unit.leftover_packaging_enabled,
+                "ordering_open": customer_ordering_open(request.auth),
             }
         )
 
@@ -243,7 +246,7 @@ class ManualOrderView(CookieMutationAPIView):
         return Response(submit_order(request.auth, data.validated_data, manual=True), status=201)
 
 
-class CanViewOperation(IsOperationalStaff):
+class CanViewOperation(CanConcludeOperation):
     def has_permission(self, request, view):
         return (
             super().has_permission(request, view)
@@ -258,6 +261,8 @@ def staff_orders(request):
     query = StaffOrderQuery(data=request.query_params)
     query.is_valid(raise_exception=True)
     rows = batches({"session__unit": request.auth.staff.unit})
+    if getattr(request, "continuation_only", False):
+        rows = rows.filter(session__status__in=OPEN_STATES)
     if "status" in query.validated_data:
         rows = rows.filter(items__status=query.validated_data["status"]).distinct()
     search = query.validated_data["search"]
@@ -314,7 +319,7 @@ class StaffTablesView(CookieMutationAPIView):
                     else Q(pk__in=[])
                 )
             )
-        if data["filter"] == "OPEN":
+        if data["filter"] == "OPEN" or getattr(request, "continuation_only", False):
             points = points.filter(
                 id__in=SessionPoint.objects.filter(
                     ended_at__isnull=True, session__status__in=OPEN_STATES
@@ -505,7 +510,10 @@ class StaffSessionOrdersView(CookieMutationAPIView):
 
     @extend_schema(responses=page_serializer(BatchOutput))
     def get(self, request, identifier):
-        if not ServiceSession.objects.filter(id=identifier, unit=request.auth.staff.unit).exists():
+        sessions = ServiceSession.objects.filter(id=identifier, unit=request.auth.staff.unit)
+        if getattr(request, "continuation_only", False):
+            sessions = sessions.filter(status__in=OPEN_STATES)
+        if not sessions.exists():
             raise NotFound()
         pager = PageNumberPagination()
         page: list[OrderBatch] | None = pager.paginate_queryset(

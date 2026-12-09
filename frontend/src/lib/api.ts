@@ -19,7 +19,7 @@ export async function getHealth(signal: AbortSignal): Promise<Health> {
 }
 
 export type Staff = { id: string; name: string; login_code: string; role: string; active: boolean; permissions: string[] };
-export type StaffContext = { staff: Staff; company_name: string; unit_id: string; unit_name: string; auth_strength: 'pin' | 'password'; financial_access: boolean; operation_access?: boolean; activation_code?: boolean };
+export type StaffContext = { staff: Staff; company_name: string; unit_id: string; unit_name: string; auth_strength: 'pin' | 'password'; financial_access: boolean; operation_access?: boolean; continuation_only?: boolean; shift_open?: boolean; activation_code?: boolean };
 export type Role = { id: string; name: string; permissions: string[] };
 export type StaffPage = { count: number; next: string | null; previous: string | null; results: Staff[] };
 
@@ -44,7 +44,7 @@ export function decodeContext(data: unknown): StaffContext {
   const row = record(data);
   if (row.auth_strength !== 'pin' && row.auth_strength !== 'password') throw new Error('Resposta inválida do serviço.');
   if (typeof row.financial_access !== 'boolean') throw new Error('Não foi possível verificar a autorização da assinatura.');
-  return { staff: decodeStaff(row.staff), company_name: text(row.company_name), unit_id: text(row.unit_id), unit_name: text(row.unit_name), auth_strength: row.auth_strength, financial_access: row.financial_access, operation_access: row.operation_access !== false, activation_code: row.activation_code === true };
+  return { staff: decodeStaff(row.staff), company_name: text(row.company_name), unit_id: text(row.unit_id), unit_name: text(row.unit_name), auth_strength: row.auth_strength, financial_access: row.financial_access, continuation_only: row.continuation_only === true, shift_open: row.shift_open !== false, operation_access: row.operation_access !== false, activation_code: row.activation_code === true };
 }
 export function decodeRoles(data: unknown): Role[] {
   if (!Array.isArray(data)) throw new Error('Resposta inválida do serviço.');
@@ -110,7 +110,7 @@ export async function request(path: string, method = 'GET', body?: unknown, sign
 }
 
 export type Point = { id: string; number?: number | null; name: string; type: string; active: boolean; access_enabled: boolean; token_version: number; nfc_enabled: boolean; qr_enabled: boolean; block_new_devices: boolean; menu?: string | null };
-export type PublicContext = { device_id: string; point: Point; company_name: string; unit_name: string; expires_at: string; unit_timezone?: string; unit_logo_url?: string | null; leftover_packaging_enabled?: boolean };
+export type PublicContext = { device_id: string; point: Point; company_name: string; unit_name: string; expires_at: string; unit_timezone?: string; unit_logo_url?: string | null; leftover_packaging_enabled?: boolean; ordering_open?: boolean };
 export function decodePoint(data: unknown): Point {
   const row = record(data);
   if (typeof row.active !== 'boolean' || typeof row.nfc_enabled !== 'boolean' || typeof row.qr_enabled !== 'boolean' || typeof row.block_new_devices !== 'boolean') throw new Error('Resposta inválida do serviço.');
@@ -122,7 +122,7 @@ export function decodePublicContext(data: unknown): PublicContext {
   const row = record(data);
   if (row.unit_logo_url != null && (typeof row.unit_logo_url !== 'string' || !/^\/api\/v1\/public\/unit-logo\/image\/\?v=[0-9a-f]{16}$/.test(row.unit_logo_url))) throw new Error('Resposta inválida do serviço.');
   if (row.leftover_packaging_enabled !== undefined && typeof row.leftover_packaging_enabled !== 'boolean') throw new Error('Configuração inválida.');
-  return { leftover_packaging_enabled: row.leftover_packaging_enabled === true, device_id: text(row.device_id), point: decodePoint(row.point), company_name: text(row.company_name), unit_name: text(row.unit_name), expires_at: text(row.expires_at), unit_logo_url: row.unit_logo_url == null ? null : text(row.unit_logo_url), ...(typeof row.unit_timezone === 'string' ? { unit_timezone: row.unit_timezone } : {}) };
+  return { ordering_open: row.ordering_open !== false, leftover_packaging_enabled: row.leftover_packaging_enabled === true, device_id: text(row.device_id), point: decodePoint(row.point), company_name: text(row.company_name), unit_name: text(row.unit_name), expires_at: text(row.expires_at), unit_logo_url: row.unit_logo_url == null ? null : text(row.unit_logo_url), ...(typeof row.unit_timezone === 'string' ? { unit_timezone: row.unit_timezone } : {}) };
 }
 
 export type Admission = { admission_id: string; status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'EXPIRED' | 'REVOKED'; expires_at: string; verification_code: string };
@@ -131,10 +131,10 @@ export function decodeAdmission(data: unknown): Admission {
   if (!['PENDING', 'APPROVED', 'REJECTED', 'EXPIRED', 'REVOKED'].includes(text(row.status)) || !/^[0-9a-f-]{36}$/.test(text(row.admission_id)) || !/^[0-9A-F]{8}$/.test(text(row.verification_code)) || !Number.isFinite(Date.parse(text(row.expires_at)))) throw new Error('Solicitação de acesso inválida.');
   return { admission_id: text(row.admission_id), status: row.status as Admission['status'], expires_at: text(row.expires_at), verification_code: text(row.verification_code) };
 }
-let pendingExchange: { token: string; promise: Promise<PublicContext | Admission> } | null = null;
-export function exchangePoint(token: string): Promise<PublicContext | Admission> {
+let pendingExchange: { token: string; promise: Promise<PublicContext> } | null = null;
+export function exchangePoint(token: string): Promise<PublicContext> {
   if (pendingExchange?.token === token) return pendingExchange.promise;
-  const promise = request('/api/v1/public/access/', 'POST', { public_token: token }).then(value => 'admission_id' in record(value) ? decodeAdmission(value) : decodePublicContext(value));
+  const promise = request('/api/v1/public/access/', 'POST', { public_token: token }).then(decodePublicContext);
   pendingExchange = { token, promise };
   // Consume only the derived cleanup rejection; the original promise still reports the error to its caller.
   void promise.finally(() => { if (pendingExchange?.promise === promise) pendingExchange = null; }).catch(() => {});

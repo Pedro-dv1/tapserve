@@ -1,5 +1,7 @@
 """Explicit sector grants and one locked transition per item, with immutable history."""
 
+import logging
+
 from django.db import connection, transaction
 from django.db.models import Prefetch
 from drf_spectacular.utils import extend_schema
@@ -11,7 +13,12 @@ from rest_framework.response import Response
 from apps.catalog.models import ProductionSector
 from apps.catalog.serializers import SectorOutput
 from apps.identity.models import AuditEvent, Staff
-from apps.identity.permissions import MANAGEMENT_ROLES, IsOperationalStaff, require_permission
+from apps.identity.permissions import (
+    MANAGEMENT_ROLES,
+    CanConcludeOperation,
+    IsOperationalStaff,
+    require_permission,
+)
 from apps.identity.serializers import StrictSerializer
 from apps.identity.services import rate_limit
 from apps.organizations.models import Unit
@@ -29,6 +36,8 @@ from .models import (
 from .serializers import ItemOutput
 from .services import OPEN_STATES
 
+realtime_logger = logging.getLogger("tapserve.realtime")
+
 
 def publish(session, kind: str, sector_ids, *, point=None) -> DomainEvent:
     if not connection.in_atomic_block:
@@ -42,6 +51,11 @@ def publish(session, kind: str, sector_ids, *, point=None) -> DomainEvent:
         sector_ids=sorted(str(value) for value in set(sector_ids)),
     )
     # The database trigger delivers only at commit; rollback leaves no notification.
+    if realtime_logger.isEnabledFor(logging.DEBUG):
+        transaction.on_commit(
+            lambda: realtime_logger.debug("notification_committed", extra={"event_id": event.id}),
+            robust=True,
+        )
     return event
 
 
@@ -157,6 +171,10 @@ def _transition(identity, identifier, data):
         raise NotFound()
     session = ServiceSession.objects.select_for_update().get(id=candidate.batch.session_id)
     item = OrderItem.objects.select_for_update().get(id=candidate.id)
+    from apps.billing.entitlements import can_continue_operation
+
+    if not can_continue_operation(session.unit):
+        raise PermissionDenied()
     if session.status not in OPEN_STATES:
         raise Conflict()
     target = data["status"]
@@ -273,7 +291,7 @@ class SectorOptionsView(CookieMutationAPIView):
 
 
 class ProductionItemsView(CookieMutationAPIView):
-    permission_classes = [IsOperationalStaff]
+    permission_classes = [CanConcludeOperation]
 
     @extend_schema(parameters=[ProductionQuery], responses=page_serializer(ProductionItemOutput))
     def get(self, request):
@@ -296,7 +314,7 @@ class ProductionItemsView(CookieMutationAPIView):
 
 
 class ItemStatusView(CookieMutationAPIView):
-    permission_classes = [IsOperationalStaff]
+    permission_classes = [CanConcludeOperation]
 
     @extend_schema(request=StatusInput, responses=ItemOutput)
     def post(self, request, identifier):

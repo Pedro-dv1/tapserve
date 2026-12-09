@@ -122,7 +122,7 @@ export default function PointManagement({ context }: { context: StaffContext }) 
         <div className="management-list-name"><strong>{pointLabel(point)}</strong>{point.type !== 'TABLE' && <small>{pointKinds[point.type] ?? 'Ponto'}</small>}</div>
         <div><StatusTag attention={!point.active}>{point.active ? 'Ativo' : 'Desativado'}</StatusTag>
           {point.block_new_devices && <small className="management-item-subtitle">Novos dispositivos bloqueados</small>}</div>
-        <div><span className="management-item-label">Canais</span>{point.qr_enabled ? 'QR Code' : 'QR desativado'} · {point.nfc_enabled ? 'NFC' : 'NFC desativado'}</div>
+        <div><span className="management-item-label">Canais</span>{point.qr_enabled ? 'QR Code' : 'QR indisponível para emissão'} · {point.nfc_enabled ? 'NFC' : 'Preparo NFC indisponível'}</div>
         <button type="button" className="secondary" disabled={busy} aria-label={`Gerenciar ${pointLabel(point)}`} onClick={() => { void inspect(point); }}>Gerenciar<Icon name="chevron" size={16} /></button>
       </li>)}</ul> : loading ? <LoadingSkeleton variant="points" /> : !error && <EmptyState title="Nenhum ponto encontrado">Revise a busca ou cadastre um ponto de atendimento.</EmptyState>}
       <Pagination page={page} next={next} busy={busy || loading} label="Pontos de atendimento" change={setPage} />
@@ -137,8 +137,8 @@ export default function PointManagement({ context }: { context: StaffContext }) 
         <label>Número<input name="number" type="number" min={1} max={999999} step={1} required={type === 'TABLE'} disabled={busy} /></label>
         <label>Nome{type === 'TABLE' ? ' (opcional)' : ''}<input name="name" required={type !== 'TABLE'} maxLength={100} disabled={busy} /></label>
         <ResourceSelect name="menu" label="Cardápio deste ponto (opcional)" kind="service-points/menu-options" initial="" disabled={busy} required={false} />
-        <label className="check"><input name="qr" type="checkbox" disabled={busy} defaultChecked />Habilitar QR Code</label>
-        <label className="check"><input name="nfc" type="checkbox" disabled={busy} defaultChecked />Habilitar NFC</label>
+        <label className="check"><input name="qr" type="checkbox" disabled={busy} defaultChecked />Disponibilizar QR para impressão</label>
+        <label className="check"><input name="nfc" type="checkbox" disabled={busy} defaultChecked />Habilitar preparação de placa NFC</label>
         <div className="management-actions"><button disabled={busy} type="submit">{busy ? 'Cadastrando…' : 'Cadastrar ponto'}</button>
           <button className="secondary" type="button" disabled={busy} onClick={requestEditorClose}>Cancelar</button></div>
       </form>
@@ -161,8 +161,8 @@ export default function PointManagement({ context }: { context: StaffContext }) 
         <fieldset className="staff-form-grid" hidden={!access}>
           <legend>Disponibilidade do acesso</legend>
           <label className="check"><input name="access_enabled" type="checkbox" disabled={busy} defaultChecked={selected.access_enabled} />Link público ativo</label>
-          <label className="check"><input name="qr" type="checkbox" disabled={busy} defaultChecked={selected.qr_enabled} />Habilitar QR Code</label>
-          <label className="check"><input name="nfc" type="checkbox" disabled={busy} defaultChecked={selected.nfc_enabled} />Habilitar NFC</label>
+          <label className="check"><input name="qr" type="checkbox" disabled={busy} defaultChecked={selected.qr_enabled} />Disponibilizar QR para impressão</label>
+          <label className="check"><input name="nfc" type="checkbox" disabled={busy} defaultChecked={selected.nfc_enabled} />Habilitar preparação de placa NFC</label>
           <label className="check"><input name="block" type="checkbox" disabled={busy} defaultChecked={selected.block_new_devices} />Bloquear novos dispositivos</label>
         </fieldset>
         <label className="management-wide">Motivo (opcional)<input name="reason" disabled={busy} maxLength={300} /></label>

@@ -21,7 +21,7 @@ export default function PointIdentifiers({ point, url, changed, permissions = []
     editorForm.current = event.currentTarget; const form = new FormData(event.currentTarget);
     const submitter = (event.nativeEvent as SubmitEvent).submitter;
     const action = submitter instanceof HTMLButtonElement ? submitter.value : 'ASSOCIATE';
-    const body = { idempotency_key: randomUUID(), revoke_devices: form.get('revoke_devices') === 'on', action, reason: form.get('reason') ?? '', expected_version: point.token_version, confirmed: action === 'ROTATE', ...(action === 'ASSOCIATE' ? { url: form.get('url') } : {}) };
+    const body = { idempotency_key: randomUUID(), action, reason: form.get('reason') ?? '', expected_version: point.token_version, confirmed: action === 'ROTATE', ...(action === 'ASSOCIATE' ? { url: form.get('url') } : {}) };
     if (action === 'ROTATE') { setRotation(body); return; }
     await apply(body);
   }
@@ -50,6 +50,7 @@ export default function PointIdentifiers({ point, url, changed, permissions = []
       <img className="point-qr-preview" src={`/api/v1/admin/service-points/${point.id}/qr/?v=${point.token_version}`} alt={`QR Code para ${point.name}`} />
       <div className="management-stack"><strong>QR Code do ponto</strong><div className="management-actions">
         <a className="management-link" href={`/api/v1/admin/service-points/${point.id}/qr/`} download>Baixar QR Code (SVG)</a>
+        <a className="management-link" href={'/api/v1/admin/service-points/' + point.id + '/qr/?print=1'} target="_blank" rel="noreferrer">Versão para impressão</a>
         <a className="management-link" href={url} target="_blank" rel="noreferrer">Abrir acesso</a>
       </div></div>
     </div> : <div className="management-actions"><a className="management-link" href={url} target="_blank" rel="noreferrer">Abrir acesso</a></div>}
@@ -60,21 +61,20 @@ export default function PointIdentifiers({ point, url, changed, permissions = []
         <p className="management-note management-wide">Para associar um QR existente, cole o link atual deste ponto.</p>
         <label>Link do QR existente<input name="url" type="url" maxLength={500} disabled={busy} /></label>
         <label>Motivo<input name="reason" maxLength={300} disabled={busy} /></label>
-        <label className="check management-wide"><input type="checkbox" name="revoke_devices" disabled={busy} />Revogar dispositivos ao gerar um novo identificador</label>
         <div className="management-actions"><button className="secondary" type="submit" value="ASSOCIATE" disabled={busy}>Associar QR existente</button>
           <button className="ui-danger" type="submit" value="ROTATE" disabled={busy || !permissions.includes('ROTATE_SERVICE_POINT_TOKEN')}>Gerar novo identificador</button></div>
       </form>
       <button type="button" className="ui-danger" disabled={busy} onClick={() => setRevoking(true)}>Revogar todos os dispositivos</button>
     </details>
     {rotation && <div className="discard-changes" role="alert">
-      <p>Ao gerar outro identificador, substitua o QR Code e regrave as tags. {rotation.revoke_devices ? 'Todos os dispositivos precisarão de nova aprovação.' : 'Os dispositivos autorizados continuarão no atendimento.'}</p>
+      <p>Ao gerar outro identificador, substitua o QR Code e regrave as tags. As sessões atuais serão revogadas.</p>
       <div className="management-actions">
         <button type="button" className="secondary" disabled={busy} onClick={() => { setRotation(null); if (editorForm.current) formSaveResult(editorForm.current, false); }}>Voltar</button>
         <button type="button" className="ui-danger" disabled={busy} onClick={() => { void apply(rotation); }}>Confirmar regeneração</button>
       </div>
     </div>}
     {error && <p className="error" role="alert">{error}</p>}
-    {revoking && <ConfirmDialog title="Revogar todos os acessos" description="Todos os dispositivos desta mesa precisarão de uma nova aprovação da equipe." label="Revogar acessos" close={() => setRevoking(false)}
+    {revoking && <ConfirmDialog title="Revogar todos os acessos" description="Os dispositivos atuais sairão da mesa e poderão abrir o link novamente durante o expediente." label="Revogar acessos" close={() => setRevoking(false)}
       confirm={async reason => { await request(`/api/v1/admin/service-points/${point.id}/revoke-devices/`, 'POST', { reason }); setMessage('Acessos revogados.'); }} />}
     <Toast message={message} clear={setMessage} />
   </section>;

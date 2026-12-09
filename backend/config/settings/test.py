@@ -23,6 +23,9 @@ CSRF_TRUSTED_ORIGINS = ["http://testserver"]
 SECURE_SSL_REDIRECT = False
 AUTHENTICATION_REQUIRE_HTTPS = False
 STAFF_PIN_NETWORKS = ["127.0.0.1/32", "::1/128"]
+if os.environ.get("TAPSERVE_TEST_REQUIRE_WSS") == "1":
+    AUTHENTICATION_REQUIRE_HTTPS = True
+    CSRF_TRUSTED_ORIGINS = ["https://testserver"]
 schema = os.environ.get("TAPSERVE_TEST_SCHEMA")
 if schema:
     if not re.fullmatch(r"tapserve_test_[0-9a-f]{32}", schema):

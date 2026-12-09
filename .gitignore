@@ -20,6 +20,8 @@ venv/
 /SAAS_BILLING.md
 /SAAS_REDESIGN.md
 /deploy/*
+!/deploy/GRUPO1_ACEITE.md
+!/deploy/recovery_bundle.py
 !/deploy/README.md
 !/deploy/*.example
 !/deploy/lab_backup.py
@@ -28,6 +30,7 @@ venv/
 !/.github/workflows/
 /.github/workflows/*
 !/.github/workflows/validate.yml
+!/.github/workflows/group1-acceptance.yml
 
 # Python bytecode, caches and test coverage.
 __pycache__/

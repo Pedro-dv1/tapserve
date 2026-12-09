@@ -140,21 +140,10 @@ def test_new_owner_can_publish_and_operate_without_plates(settings, monkeypatch)
     payments.provision(contract)
     payments.provision(contract)
     assert len(provider_posts) == 1
-    access = post(customer, "/public/access/", {"public_token": token})
-    assert access.status_code == 202, access.content
-    admission = access.json()["admission_id"]
-    assert (
-        post(
-            admin,
-            f"/staff/admissions/{admission}/decision/",
-            {
-                "status": "APPROVED",
-                "idempotency_key": str(uuid.uuid4()),
-            },
-        ).status_code
-        == 200
-    )
-    assert post(customer, f"/public/admissions/{admission}/claim/", {}).status_code == 200
+    assert post(admin, "/admin/service-shift/", {
+        "action": "OPEN", "expected_id": None,
+    }).status_code == 200
+    assert post(customer, "/public/access/", {"public_token": token}).status_code == 200
     assert customer.get(API + "/public/menu/").json()["results"][0]["id"] == product
 
     order = {
@@ -235,5 +224,5 @@ def test_new_owner_can_publish_and_operate_without_plates(settings, monkeypatch)
         post(
             Client(enforce_csrf_checks=True), "/public/access/", {"public_token": token}
         ).status_code
-        == 202
+        == 200
     )

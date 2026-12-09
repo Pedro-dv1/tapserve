@@ -80,6 +80,8 @@ Daphne limita frames e mensagens WS a 256 bytes; watchdog e leases continuam no 
 
 ## Backup, restauração e rollback
 
+Use o [roteiro do Grupo 1](GRUPO1_ACEITE.md) para criar e verificar o pacote de recuperação, ensaiar a restauração e validar o WSS por dois processos.
+
 Associe dump PostgreSQL em formato custom, snapshot do diretório de mídia e revisão Git no mesmo manifesto. Pause mutações durante a captura se o host não oferecer snapshots coordenados. Calcule SHA-256 nos artefatos, cifre antes de transferir e guarde em cópia fora do host. Guarde as chaves de decriptação separadamente. Defina a retenção no destino selecionado e ative exclusão somente depois de aprovar o prazo e testar uma restauração. Em staging, confirme conteúdo, referências de mídia, versão, chaves disponíveis e evidência de RPO/RTO. Aplique novamente as solicitações de exclusão aprovadas conforme a política de dados.
 
 Em uma janela coordenada, com o cliente PostgreSQL já autenticado via libpq e as variáveis `BACKUP_WORKDIR` e `TAPSERVE_MEDIA_ROOT` configuradas em diretórios privados:

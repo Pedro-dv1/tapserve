@@ -23,104 +23,48 @@ from tests.test_access import customer
 from tests.test_identity import owner_client, pin_client, post_with_csrf
 
 
-def pending(token):
+def pending(point):
+    from apps.access.admission import admission_for
+    from apps.access.services import browser_nonce, digest
+
     client = Client(enforce_csrf_checks=True)
-    response = post_with_csrf(client, "/api/v1/public/access/", {"public_token": token})
-    assert response.status_code == 202, response.content
-    return client, response.json()
+    bootstrap = client.get("/api/v1/csrf/")
+    nonce = browser_nonce(bootstrap.wsgi_request)
+    if nonce is None:
+        request = RequestFactory().get("/", HTTP_COOKIE=client.cookies.output(header="", sep=";"))
+        request.session = {}
+        nonce = browser_nonce(request)
+    assert nonce is not None
+    with transaction.atomic():
+        data = admission_for(point, digest(nonce), None)
+    return client, {"admission_id": str(data.pk)}
 
 
-def test_copied_link_is_pending_not_authorized_and_staff_must_approve(point_data, identity_data):
-    browser, data = pending(point_data[1])
-    assert DeviceAccess.objects.count() == 0
-    assert set(data) == {"admission_id", "status", "expires_at", "verification_code"}
-    assert settings.DEVICE_COOKIE_NAME not in browser.cookies
-    assert browser.get("/api/v1/public/session/").status_code == 401
-    assert browser.get("/api/v1/public/menu/").status_code == 401
+def test_copied_link_opens_one_public_device_without_admission(point_data):
+    browser = customer(point_data[1])
+    assert not DeviceAdmission.objects.exists()
+    assert browser.get("/api/v1/public/session/").status_code == 200
     assert browser.get("/api/v1/staff/admissions/").status_code == 401
-    assert (
-        post_with_csrf(browser, "/api/v1/public/access/", {"public_token": point_data[1]}).json()
-        == data
-    )
-    identifier = data["admission_id"]
-    stranger = Client(enforce_csrf_checks=True)
-    assert stranger.get(f"/api/v1/public/admissions/{identifier}/").status_code == 404
-    assert (
-        post_with_csrf(browser, f"/api/v1/public/admissions/{identifier}/claim/", {}).status_code
-        == 404
-    )
-    staff = pin_client()
-    command = {"idempotency_key": str(uuid.uuid4()), "status": "APPROVED"}
-    path = f"/api/v1/staff/admissions/{identifier}/decision/"
-    assert post_with_csrf(browser, path, command).status_code == 401
-    assert staff.get(f"/api/v1/staff/admissions/?point={point_data[0].id}").json()["count"] == 1
-    assert post_with_csrf(staff, path, command).status_code == 200
-    assert post_with_csrf(staff, path, command).status_code == 200
-    assert post_with_csrf(staff, path, {**command, "status": "REJECTED"}).status_code == 409
-    assert (
-        post_with_csrf(stranger, f"/api/v1/public/admissions/{identifier}/claim/", {}).status_code
-        == 404
-    )
-    assert (
-        post_with_csrf(browser, f"/api/v1/public/admissions/{identifier}/claim/", {}).status_code
-        == 200
-    )
-    assert browser.get("/api/v1/public/context/").status_code == 200
-    assert (
-        post_with_csrf(
-            browser, "/api/v1/public/access/", {"public_token": point_data[1]}
-        ).status_code
-        == 200
-    )
+    assert customer(point_data[1], browser) is browser
     assert DeviceAccess.objects.count() == 1
 
 
-def test_admission_rejection_expiry_and_cross_unit_are_enforced(point_data, identity_data):
-    browser, data = pending(point_data[1])
-    admission = DeviceAdmission.objects.get(id=data["admission_id"])
+def test_legacy_admission_expiry_and_cross_unit_are_enforced(point_data, identity_data):
+    browser, data = pending(point_data[0])
+    admission = DeviceAdmission.objects.get(pk=data["admission_id"])
     foreign_staff = identity_data[3][0]
     with pytest.raises(IntegrityError), transaction.atomic():
-        DeviceAdmission.objects.filter(id=admission.id).update(
+        DeviceAdmission.objects.filter(pk=admission.pk).update(
             status="APPROVED", decided_by=foreign_staff
         )
-    staff = pin_client()
-    assert (
-        post_with_csrf(
-            staff,
-            f"/api/v1/staff/admissions/{admission.id}/decision/",
-            {
-                "idempotency_key": str(uuid.uuid4()),
-                "status": "REJECTED",
-            },
-        ).status_code
-        == 200
-    )
-    assert browser.get(f"/api/v1/public/admissions/{admission.id}/").json()["status"] == "REJECTED"
-    assert (
-        post_with_csrf(
-            browser, "/api/v1/public/access/", {"public_token": point_data[1]}
-        ).status_code
-        == 403
-    )
-    browser, data = pending(point_data[1])
-    DeviceAdmission.objects.filter(id=data["admission_id"]).update(
+    path = f"/api/v1/staff/admissions/{admission.pk}/decision/"
+    assert post_with_csrf(pin_client(), path, {
+        "idempotency_key": str(uuid.uuid4()), "status": "APPROVED",
+    }).status_code == 410
+    DeviceAdmission.objects.filter(pk=admission.pk).update(
         expires_at=timezone.now() - timedelta(seconds=1)
     )
-    assert (
-        browser.get(f"/api/v1/public/admissions/{data['admission_id']}/").json()["status"]
-        == "EXPIRED"
-    )
-    assert (
-        post_with_csrf(
-            staff,
-            f"/api/v1/staff/admissions/{data['admission_id']}/decision/",
-            {
-                "idempotency_key": str(uuid.uuid4()),
-                "status": "APPROVED",
-            },
-        ).status_code
-        == 409
-    )
+    assert browser.get(f"/api/v1/public/admissions/{admission.pk}/").json()["status"] == "EXPIRED"
 
 
 @pytest.mark.parametrize(
@@ -162,15 +106,15 @@ def test_rotation_requires_both_grants_and_retries_are_idempotent(
         assert post_with_csrf(admin, path, {**command, "reason": "changed"}).status_code == 409
 
 
-def test_rotation_preserves_devices_normally_but_compromise_revokes(point_data, identity_data):
+def test_rotation_revokes_existing_devices_and_pending_legacy_claims(point_data, identity_data):
     browser = customer(point_data[1])
-    waiting, pending_data = pending(point_data[1])
+    waiting, pending_data = pending(point_data[0])
     admin = owner_client(identity_data)
     point = point_data[0]
     path = f"/api/v1/admin/service-points/{point.id}/identifier/"
     command = {"action": "ROTATE", "expected_version": 1, "confirmed": True, "reason": "normal"}
     assert post_with_csrf(admin, path, command).status_code == 200
-    assert browser.get("/api/v1/public/context/").status_code == 200
+    assert browser.get("/api/v1/public/context/").status_code == 401
     assert (
         waiting.get(f"/api/v1/public/admissions/{pending_data['admission_id']}/").json()["status"]
         == "REVOKED"
@@ -194,7 +138,7 @@ def test_rotation_preserves_devices_normally_but_compromise_revokes(point_data, 
 
 @pytest.mark.parametrize("index", [0, 1])
 def test_staff_from_another_unit_or_company_cannot_decide_admission(point_data, identity_data, index):
-    _, data = pending(point_data[1])
+    _, data = pending(point_data[0])
     foreign = identity_data[3][index]
     foreign.permissions.add(*Permission.objects.filter(code__in=["VIEW_OPERATION", "APPROVE_DEVICE_ACCESS"]))
     staff = Client(enforce_csrf_checks=True)

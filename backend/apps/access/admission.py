@@ -314,7 +314,10 @@ class AdmissionDecisionView(CookieMutationAPIView):
     def post(self, request, identifier):
         data = AdmissionDecision(data=request.data)
         data.is_valid(raise_exception=True)
-        return Response(decide_admission(request.auth, identifier, data.validated_data))
+        require_permission(request.auth, "APPROVE_DEVICE_ACCESS")
+        if not DeviceAdmission.objects.filter(pk=identifier, point__unit=request.auth.staff.unit).exists():
+            raise NotFound()
+        return Response({"detail": "Reabra o link da mesa durante o expediente."}, status=410)
 
 
 class RevokePointDevicesView(CookieMutationAPIView):

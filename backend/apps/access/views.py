@@ -17,7 +17,7 @@ from apps.identity.services import rate_limit
 from apps.organizations.services import logo_response, logo_url
 from common.api import CookieMutationAPIView, page_serializer
 
-from .models import DeviceAccess, DeviceAdmission, ServicePoint
+from .models import DeviceAccess, ServicePoint
 from .serializers import (
     AccessInput,
     DeviceOutput,
@@ -148,7 +148,8 @@ class PointQrView(PointUrlView):
         ).first()
         if point is None:
             raise NotFound()
-        return qr_response(point, "svg", f"tapserve-point-{point.id}")
+        kind = "print" if request.query_params.get("print") == "1" else "svg"
+        return qr_response(point, kind, f"tapserve-point-{point.id}")
 
 
 class PointIdentifierView(CookieMutationAPIView):
@@ -203,7 +204,10 @@ class DeviceRevokeView(CookieMutationAPIView):
 
 
 def public_context(device):
+    from apps.orders.shifts import customer_ordering_open
+
     return {
+        "ordering_open": customer_ordering_open(device),
         "device_id": str(device.id),
         "point": PointOutput(device.point).data,
         "company_name": device.point.unit.company.name,
@@ -234,10 +238,6 @@ class AccessView(CookieMutationAPIView):
         data = AccessInput(data=request.data)
         data.is_valid(raise_exception=True)
         device, token = exchange(request._request, data.validated_data["public_token"])
-        if isinstance(device, DeviceAdmission):
-            from .admission import admission_data
-
-            return Response(admission_data(device), status=202)
         return device_response(device, token)
 
 

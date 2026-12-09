@@ -16,7 +16,7 @@ from apps.identity.serializers import StrictSerializer
 from common.idempotency import Conflict
 
 from .models import DeviceAccess, DeviceAdmission, ServicePoint
-from .services import capability_url, cipher, digest
+from .services import cipher, digest, point_url
 
 
 class PlateInput(StrictSerializer):
@@ -63,7 +63,7 @@ def plate_data(tag, *, with_url=False):
         "check_mismatch": not check_pending and not verified and not tag.verified_origin,
         "operational": tag.operational_company_id is not None,
         "point": str(tag.point_id) if tag.point_id else None,
-        **({"url": capability_url(tag.token_ciphertext)} if with_url else {}),
+        **({"url": point_url(tag.point)} if with_url and tag.point_id else {}),
     }
 
 
@@ -129,16 +129,19 @@ def change_binding(operator, point, tag, action, live):
         tag.point = None
     else:
         revoke_tag(tag, Tag.State.REVOKED)
-    # Keep QR grants and sessions. Invalidate only claims and devices tied to this tag.
+    # Inventory changes retire legacy aliases. The shared point URL is rotated separately.
+    tag.legacy_point_version = None
+    tag.verified_origin = ""
+    tag.checked_at = None
     DeviceAdmission.objects.filter(tag=tag, status__in=["PENDING", "APPROVED"]).update(status="REVOKED")
     DeviceAccess.objects.filter(tag=tag, revoked_at__isnull=True).update(revoked_at=timezone.now())
     tag.binding_version += 1
-    tag.save(update_fields=["point", "binding_version"])
+    tag.save(update_fields=["point", "binding_version", "legacy_point_version", "verified_origin", "checked_at"])
     audit_plate(operator, f"NFC_{action}", tag, point, previous)
 
 
 def record_reading(operator, point, tag, action, data):
-    expected = capability_url(tag.token_ciphertext)
+    expected = point_url(point)
     if not constant_time_compare(data["expected_url"], expected):
         raise Conflict("O endereço público mudou. Reabra os detalhes e confirme a URL atual.")
     now = timezone.now()

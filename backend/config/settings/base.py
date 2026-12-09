@@ -240,6 +240,7 @@ LOGGING = {
     "root": {"handlers": ["console"], "level": "INFO"},
     # Django's request logger includes full paths; capability URLs must never enter it.
     "loggers": {
+        "tapserve.realtime": {"level": "DEBUG" if env.bool("TAPSERVE_REALTIME_DEBUG", default=False) else "INFO"},
         "django.request": {
             "handlers": ["console"],
             "filters": ["safe_request"],

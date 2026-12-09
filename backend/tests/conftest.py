@@ -18,6 +18,7 @@ from apps.access.services import cipher, digest
 from apps.catalog.models import Category, Menu, Option, OptionGroup, Product, ProductionSector
 from apps.identity.models import Role, Staff
 from apps.identity.services import initialize_roles
+from apps.orders.models import ServiceShift
 from apps.organizations.models import Company, Unit
 
 
@@ -67,6 +68,8 @@ def identity_data(db):
     other_unit = Unit.objects.create(company=company, name="Unit A2", slug="unit-a2")
     company_b = Company.objects.create(name="Company B", slug="company-b")
     unit_b = Unit.objects.create(company=company_b, name="Unit B", slug="unit-b")
+    # Existing fixtures exercise an operating restaurant. New-unit tests open explicitly.
+    ServiceShift.objects.bulk_create(ServiceShift(unit=row) for row in (unit, other_unit, unit_b))
     for current in (unit, other_unit, unit_b):
         initialize_roles(current)
     password = secrets.token_urlsafe(32)

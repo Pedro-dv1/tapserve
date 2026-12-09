@@ -53,6 +53,14 @@ def provider_cents(value):
         raise ValueError("invalid_amount") from error
 
 
+def compromised_payment(payments, today):
+    return payments.filter(
+        status__in=REVERSED | {"AMOUNT_MISMATCH"},
+        due_date__gt=today - timedelta(days=32),
+        due_date__lte=today,
+    ).exists()
+
+
 def refresh_state(sub, *, verified=False):
     today = billing_today()
     contract = getattr(sub, "commercial_contract", None)
@@ -63,11 +71,7 @@ def refresh_state(sub, *, verified=False):
     paid_until = next_month(paid[-1]) if paid else None
     open_debt = payments.filter(status__in=OPEN | {"AMOUNT_MISMATCH"}, due_date__lte=today)
     oldest = open_debt.order_by("due_date").values_list("due_date", flat=True).first()
-    compromised = payments.filter(
-        status__in=REVERSED | {"AMOUNT_MISMATCH"},
-        due_date__gt=today - timedelta(days=32),
-        due_date__lte=today,
-    ).exists()
+    compromised = compromised_payment(payments, today)
     next_collection = payments.filter(status__in=OPEN).values_list("due_date", flat=True).first()
     previous = sub.status
     if contract and sub.provider_canceled_at:

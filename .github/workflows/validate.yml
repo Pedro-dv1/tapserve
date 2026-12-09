@@ -2,7 +2,7 @@ name: Validate TapServe
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, homologacao/grupo-1]
 permissions:
   contents: read
 concurrency:
@@ -34,6 +34,8 @@ jobs:
       POSTGRES_PASSWORD: synthetic-ci-only
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -75,10 +77,11 @@ jobs:
       - name: Site regression and production build
         working-directory: site
         run: |
-          npm test
+          test ! -e dist
           npm run lint
           npm run typecheck
           npm run build
+          npm test
       - name: Browser setup
         working-directory: frontend
         run: npx --no-install playwright install --with-deps chrome

@@ -194,6 +194,12 @@ py -3.12 scripts/dev.py --api-port 8001 --frontend-port 5174
 
 Nesse caso, utilize os endereços com as novas portas. O launcher ajusta o proxy e as origens correspondentes.
 
+## Expediente e identificador da mesa
+
+Em **Configurações**, um responsável abre e encerra o expediente da unidade selecionada. Unidades novas começam com expediente encerrado. Abra o expediente para liberar links públicos, sem criar ocupações até o primeiro pedido. Ao fechar, as contas existentes entram em encerramento e a equipe pode concluir pedidos e recebimentos.
+
+QR e NFC gravam o mesmo endereço do ponto. O link pode ser compartilhado. Quando for preciso invalidá-lo, gere outro identificador em **Pontos de atendimento → QR Code e NFC**. Imprima o QR atualizado e regrave a placa. A rotação expira os dispositivos associados ao identificador anterior. Placas antigas vinculadas seguem os termos de transição descritos no relatório de correções.
+
 ## Como obter o link da mesa demo
 
 O link de uma mesa contém um token gerado no banco da própria instalação. Por isso, não existe um link fixo que funcione em todos os computadores ou bancos.

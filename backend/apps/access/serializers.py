@@ -94,6 +94,7 @@ class DeviceOutput(serializers.ModelSerializer):
 
 
 class PublicContextOutput(serializers.Serializer):
+    ordering_open = serializers.BooleanField()
     device_id = serializers.UUIDField()
     point = PointOutput()
     company_name = serializers.CharField()

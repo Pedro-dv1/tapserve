@@ -161,6 +161,7 @@ class Tag(models.Model):
     shipment = models.ForeignKey(Shipment, null=True, on_delete=models.PROTECT, related_name="tags")
     operational_company = models.ForeignKey("organizations.Company", null=True, on_delete=models.PROTECT)
     binding_version = models.PositiveIntegerField(default=1)
+    legacy_point_version = models.PositiveIntegerField(null=True, editable=False)
     written_at = models.DateTimeField(null=True)
     write_source = models.CharField(max_length=7, choices=WriteSource.choices, blank=True)
     checked_at = models.DateTimeField(null=True)

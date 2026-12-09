@@ -163,9 +163,9 @@ function CreatePoint({ path, list, close, created }: {
           <label>Identificação<input name="name" maxLength={100} required={kind !== 'TABLE'} /></label>
           <label>Número<input name="number" type="number" min={1} max={999999} required={kind === 'TABLE'} /></label>
           <label className="check"><input type="checkbox" name="active" defaultChecked />Ponto ativo</label>
-          <label className="check"><input type="checkbox" name="nfc" defaultChecked />Habilitar NFC</label>
+          <label className="check"><input type="checkbox" name="nfc" defaultChecked />Habilitar preparação de placa NFC</label>
         <MenuField menus={list.menus} />
-        <label className="check"><input type="checkbox" name="qr" defaultChecked />Habilitar QR Code</label>
+        <label className="check"><input type="checkbox" name="qr" defaultChecked />Disponibilizar QR para impressão</label>
         <div className="management-actions"><button type="submit">Cadastrar ponto</button><button type="button" className="secondary" onClick={requestEditorClose}>Cancelar</button></div>
       </fieldset>
     </form>
@@ -240,7 +240,7 @@ function PointDetail({ id, path, list, close, changed, next, show }: {
             <div className="management-actions"><a className="management-link" href={qr + 'svg/'}>Baixar SVG</a><a className="management-link" href={qr + 'png/'}>Baixar PNG</a>
               <a className="management-link" href={qr + 'print/'} target="_blank" rel="noreferrer">Versão para impressão</a></div>
           </div>
-        </div> : <p className="management-note">O QR Code está desativado. Para habilitar, abra Editar ponto.</p>}
+        </div> : <p className="management-note">A emissão de QR está indisponível. Para disponibilizá-la, abra Editar ponto.</p>}
       </div>}
       {tab === 'edit' && <>
         <form className="staff-form-grid" onSubmit={event => { void save(event); }}>
@@ -250,8 +250,8 @@ function PointDetail({ id, path, list, close, changed, next, show }: {
             <MenuField menus={list.menus} selected={point.menu ?? null} />
             <label className="check"><input type="checkbox" name="active" defaultChecked={point.active} />Ponto ativo</label>
             <label className="check"><input type="checkbox" name="access" defaultChecked={point.access_enabled} />Link público ativo</label>
-            <label className="check"><input type="checkbox" name="qr" defaultChecked={point.qr_enabled} />Habilitar QR Code</label>
-            <label className="check"><input type="checkbox" name="nfc" defaultChecked={point.nfc_enabled} />Habilitar NFC</label>
+            <label className="check"><input type="checkbox" name="qr" defaultChecked={point.qr_enabled} />Disponibilizar QR para impressão</label>
+            <label className="check"><input type="checkbox" name="nfc" defaultChecked={point.nfc_enabled} />Habilitar preparação de placa NFC</label>
             <label>Motivo (opcional)<input name="reason" maxLength={300} /></label><button type="submit">Salvar alterações</button>
           </fieldset>
         </form>

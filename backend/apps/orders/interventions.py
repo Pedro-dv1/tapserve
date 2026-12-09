@@ -8,7 +8,7 @@ from django.db import transaction
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers
-from rest_framework.exceptions import NotFound, ValidationError
+from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.response import Response
 
 from apps.access.models import ServicePoint
@@ -17,7 +17,12 @@ from apps.catalog.serializers import PublicProductOutput
 from apps.catalog.services import quote
 from apps.catalog.views import product_detail
 from apps.identity.models import AuditEvent
-from apps.identity.permissions import IsOperationalStaff, require_permission
+from apps.identity.permissions import (
+    CanConcludeOperation,
+    IsActiveStaff,
+    IsOperationalStaff,
+    require_permission,
+)
 from apps.identity.serializers import StrictSerializer
 from apps.identity.services import rate_limit
 from apps.organizations.models import Unit
@@ -80,6 +85,17 @@ def change_item(identity, identifier, data: dict, *, cancel=False, manual=False)
 
 @transaction.atomic
 def _change_item(identity, identifier, data, *, cancel, manual):
+    from apps.billing.entitlements import (
+        can_continue_operation,
+        lock_managed_company,
+        require_operation,
+    )
+
+    from .shifts import check_shift, lock_service_unit
+
+    origin = identity.staff.unit if manual else identity.point.unit
+    lock_managed_company(origin.company_id)
+    unit = lock_service_unit(origin.pk)
     if manual:
         require_permission(identity, "CANCEL_ORDER" if cancel else "EDIT_ORDER")
         scope = {"batch__session__unit": identity.staff.unit}
@@ -118,6 +134,12 @@ def _change_item(identity, identifier, data, *, cancel, manual):
     previous = replay(actor, action, str(item.id), data["idempotency_key"], data)
     if previous:
         return previous.response
+    if manual and cancel:
+        if not can_continue_operation(unit):
+            raise PermissionDenied()
+    else:
+        check_shift(unit.pk, session)
+        require_operation(unit.company_id, unit_id=unit.pk, lock=False)
     if item.status in {"DELIVERED", "CANCELLED", "REJECTED"}:
         raise Conflict("Itens entregues, cancelados ou recusados não podem ser alterados.")
     if item.version != data["expected_version"]:
@@ -238,7 +260,7 @@ class StaffItemView(CookieMutationAPIView):
 
 
 class StaffItemCancelView(CookieMutationAPIView):
-    permission_classes = [IsOperationalStaff]
+    permission_classes = [CanConcludeOperation]
 
     @extend_schema(request=StaffItemCancelInput, responses=ItemOutput)
     def post(self, request, identifier):
@@ -343,7 +365,7 @@ def set_policy(identity, data):
 
 
 class OrderPolicyView(CookieMutationAPIView):
-    permission_classes = [IsOperationalStaff]
+    permission_classes = [IsActiveStaff]
 
     @extend_schema(responses=OrderPolicyOutput)
     def get(self, request):

@@ -95,13 +95,40 @@ def usage_for(company_id):
     }
 
 
-def operation_restricted(unit):
-    if activation_code_mode():
+def can_start_operation(unit):
+    if not unit.active or not unit.company.active:
         return False
-    sub = Subscription.objects.filter(
-        company_id=unit.company_id, commercial_contract__isnull=False
+    try:
+        require_operation(unit.company_id, unit_id=unit.pk, lock=False)
+    except PermissionDenied:
+        return False
+    return True
+
+
+def can_continue_after_suspension(unit):
+    # ASVS V8: ambiguous provider and security blocks are kept closed.
+    if activation_code_mode() or not unit.active or not unit.company.active:
+        return False
+    sub = Subscription.objects.select_related("commercial_contract").filter(
+        company_id=unit.company_id, status=Subscription.Status.SUSPENDED,
+        cancel_requested_at__isnull=True, provider_canceled_at__isnull=True,
+        provider_inactive=False,
     ).first()
-    return sub is not None and not commercial_operation_allowed(sub, unit.pk)
+    if sub is None:
+        return False
+    from .reconcile import billing_today, compromised_payment
+
+    if compromised_payment(sub.payments, billing_today()):
+        return False
+    if hasattr(sub, "commercial_contract"):
+        from apps.commerce.services import unit_active
+
+        return unit_active(unit.pk)
+    return True
+
+
+def can_continue_operation(unit):
+    return can_start_operation(unit) or can_continue_after_suspension(unit)
 
 
 def require_capacity(company_id, resource, *, quantity=1):

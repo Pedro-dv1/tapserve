@@ -41,11 +41,7 @@ def test_full_seed_is_additive_idempotent_and_preserves_real_domain_invariants(t
             "DELIVERED",
             "CANCELLED",
         }
-        assert set(DeviceAdmission.objects.values_list("status", flat=True)) == {
-            "PENDING",
-            "APPROVED",
-            "REVOKED",
-        }
+        assert not DeviceAdmission.objects.exists()
         assert ExternalReceipt.objects.count() == 6 and SessionLifecycleEvent.objects.count() == 2
         assert not AuditEvent.objects.filter(
             action__in=["DEMO_POINT_CREATED", "ENV_DEMO_SCENARIO"]

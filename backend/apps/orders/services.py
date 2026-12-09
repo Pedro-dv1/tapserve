@@ -7,6 +7,7 @@ from django.utils import timezone
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 
 from apps.access.models import DeviceAccess, ServicePoint
+from apps.access.services import device_is_current
 from apps.catalog.models import Product
 from apps.catalog.services import point_menu, quote
 from apps.identity.models import AuditEvent
@@ -28,19 +29,8 @@ OPEN_STATES = ("OPEN", "CHECK_REQUESTED", "CLOSING", "REOPENED")
 
 
 def require_device(device, point):
-    from apps.billing.entitlements import operation_restricted
-
-    device = DeviceAccess.objects.get(id=device.id)
-    if (
-        device.point_id != point.id
-        or device.revoked_at
-        or device.expires_at <= timezone.now()
-        or device.point_token_version != point.token_version
-        or not point.active
-        or not point.unit.active
-        or not point.unit.company.active
-        or operation_restricted(point.unit)
-    ):
+    device = DeviceAccess.objects.select_related("session").get(id=device.id)
+    if not device_is_current(device, point):
         raise PermissionDenied()
     return device
 
@@ -89,7 +79,10 @@ def _submit_order(identity, data, *, manual):
         actor = str(device.id)
     from apps.billing.entitlements import lock_managed_company, require_operation
 
+    from .shifts import check_shift, lock_service_unit
+
     lock_managed_company(unit.company_id)
+    unit = lock_service_unit(unit.pk)
     point = (
         ServicePoint.objects.select_for_update(of=("self",))
         .select_related("unit__company")
@@ -115,8 +108,9 @@ def _submit_order(identity, data, *, manual):
     )
     if previous:
         return previous.response
-    require_operation(unit.company_id, unit_id=unit.pk)
-    if point.unit.new_orders_paused:
+    check_shift(unit.pk, session)
+    require_operation(unit.company_id, unit_id=unit.pk, lock=False)
+    if unit.new_orders_paused:
         raise ValidationError("O estabelecimento pausou novos pedidos temporariamente.")
     if manual and "expected_session_id" in data and data["expected_session_id"] != getattr(session, "id", None):
         raise Conflict("A ocupação desta mesa mudou. Confira a mesa antes de enviar outro pedido.")
@@ -230,6 +224,9 @@ def add_participant(session, name):
 
 @transaction.atomic
 def create_participant(device, name):
+    from .shifts import check_shift, lock_service_unit
+
+    unit = lock_service_unit(device.point.unit_id)
     point = (
         ServicePoint.objects.select_for_update(of=("self",))
         .select_related("unit__company")
@@ -245,6 +242,10 @@ def create_participant(device, name):
     )
     if session is None:
         raise Conflict()
+    check_shift(unit.pk, session)
+    from apps.billing.entitlements import require_operation
+
+    require_operation(unit.company_id, unit_id=unit.pk, lock=False)
     participant = add_participant(session, name)
     AuditEvent.objects.create(
         unit=session.unit,
@@ -262,7 +263,10 @@ def create_participant(device, name):
 
 @transaction.atomic
 def remove_participant(device, identifier):
+    from .shifts import check_shift, lock_service_unit
+
     rate_limit("participant-device:" + str(device.id), 20, 60)
+    unit = lock_service_unit(device.point.unit_id)
     point = (
         ServicePoint.objects.select_for_update(of=("self",))
         .select_related("unit__company")
@@ -276,6 +280,10 @@ def remove_participant(device, identifier):
     )
     if session is None:
         raise NotFound()
+    check_shift(unit.pk, session)
+    from apps.billing.entitlements import require_operation
+
+    require_operation(unit.company_id, unit_id=unit.pk, lock=False)
     participant = (
         SessionParticipant.objects.select_for_update()
         .filter(id=identifier, session=session)

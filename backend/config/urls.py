@@ -95,6 +95,7 @@ from apps.orders.settlement import (
     StaffSessionSettlementView,
     StaffSessionStatementView,
 )
+from apps.orders.shifts import ServiceShiftView
 from apps.orders.views import (
     ManualOrderReceiptView,
     ManualOrderView,
@@ -171,6 +172,7 @@ urlpatterns = [
     path("api/v1/staff/products/<uuid:identifier>/choices/", StaffProductChoicesView.as_view()),
     path("api/v1/public/service-request-receipts/<uuid:key>/", PublicRequestReceiptView.as_view()),
     path("api/v1/admin/order-policy/", OrderPolicyView.as_view()),
+    path("api/v1/admin/service-shift/", ServiceShiftView.as_view()),
     path("api/v1/public/items/<uuid:identifier>/", PublicItemView.as_view()),
     path("api/v1/public/items/<uuid:identifier>/cancel/", PublicItemCancelView.as_view()),
     path("api/v1/staff/items/<uuid:identifier>/", StaffItemView.as_view()),
