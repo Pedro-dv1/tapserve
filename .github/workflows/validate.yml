@@ -14,7 +14,7 @@ jobs:
     timeout-minutes: 30
     services:
       postgres:
-        image: postgres:17
+        image: postgres:18
         env:
           POSTGRES_DB: tapserve_lab
           POSTGRES_USER: tapserve_ci
@@ -40,6 +40,7 @@ jobs:
         with:
           python-version: '3.12'
       - uses: actions/setup-node@v4
+        id: node-toolchain
         with:
           node-version: '24'
       - name: Create ephemeral test configuration
@@ -50,6 +51,7 @@ jobs:
               config.write('DJANGO_SECRET_KEY=' + secrets.token_urlsafe(64) + '\n')
               config.write('TAPSERVE_TOKEN_KEYS=' + base64.urlsafe_b64encode(secrets.token_bytes(32)).decode() + '\n')
       - name: Install locked dependencies
+        id: locked-dependencies
         run: |
           python -m pip install -r backend/requirements.lock
           npm ci --prefix frontend
@@ -66,7 +68,9 @@ jobs:
         run: python -B scripts/extract_architecture.py
       - name: PostgreSQL, concurrency and native realtime regression
         working-directory: backend
-        run: python -m pytest -p no:cacheprovider --junitxml=../junit-backend.xml
+        run: |
+          python manage.py shell -c 'from django.db import connection; version = connection.pg_version; print("PostgreSQL server_version_num:", version); assert version // 10000 == 18'
+          python -m pytest -p no:cacheprovider --junitxml=../junit-backend.xml
       - name: Frontend regression and production build
         working-directory: frontend
         run: |
@@ -102,11 +106,36 @@ jobs:
           npm run test:ui --prefix frontend
           npm run test:http --prefix site
           npm run test:browser:local --prefix site
-      - name: Dependency advisories
+      - name: Python dependency advisories
+        if: ${{ !cancelled() && steps.locked-dependencies.outcome == 'success' }}
+        run: python -m pip_audit -r backend/requirements.lock --no-deps --disable-pip
+      - name: Capture npm advisories and audit provenance
+        if: ${{ !cancelled() && steps.node-toolchain.outcome == 'success' }}
         run: |
-          python -m pip_audit -r backend/requirements.lock --no-deps --disable-pip
-          npm audit --package-lock-only --prefix frontend
-          npm audit --package-lock-only --prefix site
+          set -euo pipefail
+          {
+            node --version
+            npm --version
+            for project in frontend site; do
+              printf '%s registry: ' "$project"
+              npm config get registry --prefix "$project" | node -e 'const url = new URL(require("node:fs").readFileSync(0, "utf8").trim()); console.log(url.origin + url.pathname)'
+              sha256sum "$project/package-lock.json"
+            done
+          } | tee "$RUNNER_TEMP/npm-audit-environment.txt"
+          status=0
+          for project in frontend site; do
+            if npm audit --package-lock-only --prefix "$project" --offline=false --json > "$RUNNER_TEMP/npm-audit-$project.json"; then
+              echo "$project all dependencies: audit passed"
+            else
+              status=1
+            fi
+            if npm audit --package-lock-only --prefix "$project" --offline=false --omit=dev --json > "$RUNNER_TEMP/npm-audit-$project-runtime.json"; then
+              echo "$project runtime dependencies: audit passed"
+            else
+              status=1
+            fi
+          done
+          exit "$status"
       - name: Save test evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -115,4 +144,6 @@ jobs:
           path: |
             junit-backend.xml
             site/test-results/*.json
+            ${{ runner.temp }}/npm-audit-*.json
+            ${{ runner.temp }}/npm-audit-environment.txt
           if-no-files-found: ignore

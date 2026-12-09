@@ -16,13 +16,13 @@ Este roteiro usa ambiente de ensaio isolado. A promoção requer a revisão e o 
 
 ### GitHub Actions na branch de homologação
 
-O push em `homologacao/grupo-1` seleciona a [regressão completa](../.github/workflows/validate.yml) e o [ensaio Linux](../.github/workflows/group1-acceptance.yml). O segundo usa PostgreSQL 17 descartável. Executa a bateria nativa do roteiro, repete o cenário de dois Daphne com Nginx sobre TLS nas duas conexões e reinicia o contêiner PostgreSQL do próprio job. Duas portas de entrada de loopback fixam os upstreams durante a parada de A. O ensaio verifica TLS, WSS e a separação entre processos. A distribuição por `least_conn`, os certificados públicos e a rede de staging precisam de validação externa.
+O push em `homologacao/grupo-1` seleciona a [regressão completa](../.github/workflows/validate.yml) e o [ensaio Linux](../.github/workflows/group1-acceptance.yml). Ambos usam PostgreSQL 18 descartável, conforme a versão de produção informada, e conferem a versão real do servidor antes dos testes. O ensaio executa a bateria nativa do roteiro, repete o cenário de dois Daphne com Nginx sobre TLS nas duas conexões e reinicia o contêiner PostgreSQL do próprio job. Duas portas de entrada de loopback fixam os upstreams durante a parada de A. O ensaio verifica TLS, WSS e a separação entre processos. A distribuição por `least_conn`, os certificados públicos e a rede de staging precisam de validação externa.
 
 O job também gera um pacote sintético com dump, imagem e manifesto, restaura para outro banco vazio e valida a leitura da conta, do pedido, da mídia e da capacidade cifrada. Os relatórios JUnit são os únicos artefatos novos. As chaves, certificados privados e o pacote sintético permanecem no runner descartável. Os workflows usam checkout sem persistência de credenciais e permissões de leitura.
 
 ### PostgreSQL e dois Daphne nativos
 
-Execute em um Linux de ensaio, como usuário sem privilégios de administração, a partir da raiz do workspace. O roteiro exige Python 3.12, PostgreSQL 17 (servidor e clientes) e uma porta de loopback livre. Ele cria uma instância própria e usa as dependências travadas do repositório.
+Execute em um Linux de ensaio, como usuário sem privilégios de administração, a partir da raiz do workspace. O roteiro exige Python 3.12, PostgreSQL 18 (servidor e clientes) e uma porta de loopback livre. Ele cria uma instância própria e usa as dependências travadas do repositório.
 
 ```bash
 set -eu
@@ -31,6 +31,7 @@ repo=$(pwd -P)
 mkdir -p "$repo/.local"
 lab=$(mktemp -d "$repo/.local/ts05-linux.XXXXXXXX")
 pgbin=$(pg_config --bindir)
+"$pgbin/postgres" --version | grep -Eq 'PostgreSQL\) 18([. ]|$)'
 export POSTGRES_HOST=127.0.0.1 POSTGRES_PORT=55441 POSTGRES_DB=tapserve_lab POSTGRES_USER=tapserve_ts05
 export POSTGRES_PASSWORD=$(python3.12 -c 'import secrets; print(secrets.token_urlsafe(32))')
 export DJANGO_SECRET_KEY=$(python3.12 -c 'import secrets; print(secrets.token_urlsafe(64))')

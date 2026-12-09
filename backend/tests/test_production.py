@@ -8,8 +8,10 @@ from django.db import IntegrityError, close_old_connections, connection, transac
 from django.test import Client
 from django.test.utils import CaptureQueriesContext
 
+from apps.access.models import DeviceAccess, DeviceAdmission
 from apps.catalog.models import Product, ProductionSector
 from apps.identity.authentication import StaffIdentity
+from apps.identity.models import AuditEvent
 from apps.orders.models import DomainEvent, ItemStatusEvent, OrderItem, ProductionAssignment
 from apps.orders.production import StatusInput, transition
 from common.idempotency import Conflict
@@ -41,8 +43,18 @@ def test_production_sector_scope_partial_completion_and_delivery_ownership(
     )
     body = payload(catalog_data)
     body["items"].append({"product_id": str(drink.id), "quantity": 1, "option_ids": []})
-    device = customer(point_data[1])
-    receipt = post_with_csrf(device, "/api/v1/public/orders/", body).json()
+    point, token = point_data
+    unit, owner, delivery_staff = identity_data[:3]
+    device = Client(enforce_csrf_checks=True)
+    assert post_with_csrf(device, "/api/v1/public/access/", {"public_token": token}).status_code == 200
+    authorized = DeviceAccess.objects.get(point=point, revoked_at__isnull=True)
+    assert not DeviceAdmission.objects.filter(point=point).exists()
+    assert AuditEvent.objects.filter(
+        unit=unit, action="DEVICE_AUTHORIZED", resource_id=str(authorized.id), staff__isnull=True,
+    ).count() == 1
+    placed = post_with_csrf(device, "/api/v1/public/orders/", body)
+    assert placed.status_code == 201
+    receipt = placed.json()
     first, second = OrderItem.objects.order_by("created_at", "id")
     admin = owner_client(identity_data)
     ProductionAssignment.objects.create(staff=identity_data[1], sector=catalog_data[2])
@@ -68,8 +80,25 @@ def test_production_sector_scope_partial_completion_and_delivery_ownership(
     assert mutate(admin, first, "DELIVERING", "DELIVERED").status_code == 403
     assert mutate(waiter, first, "DELIVERING", "DELIVERED").status_code == 200
     assert ItemStatusEvent.objects.count() == 5
-    assert DomainEvent.objects.filter(kind__startswith="ADMISSION_").count() == 2
-    assert DomainEvent.objects.exclude(kind__startswith="ADMISSION_").count() == 6
+    assert not DomainEvent.objects.filter(kind__startswith="ADMISSION_").exists()
+    assert list(DomainEvent.objects.order_by("id").values_list("kind", flat=True)) == [
+        "ORDER_CREATED", *(["ITEM_STATUS_CHANGED"] * 5),
+    ]
+    assert not DomainEvent.objects.exclude(session_id=first.batch.session_id, unit=unit).exists()
+    assert AuditEvent.objects.filter(
+        unit=unit, action="ORDER_CREATED", resource_id=receipt["batch"]["id"],
+    ).count() == 1
+    audit_actions = list(AuditEvent.objects.filter(
+        unit=unit, resource_id=str(first.id), action__startswith="ITEM_",
+    ).values_list("action", "staff_id"))
+    assert len(audit_actions) == 5
+    assert dict(audit_actions) == {
+        "ITEM_ACCEPTED": owner.id,
+        "ITEM_PREPARING": owner.id,
+        "ITEM_READY": owner.id,
+        "ITEM_DELIVERING": delivery_staff.id,
+        "ITEM_DELIVERED": delivery_staff.id,
+    }
     assert device.get("/api/v1/public/orders/").json()["results"][0]["id"] == receipt["batch"]["id"]
     assert mutate(Client(enforce_csrf_checks=True), first, "DELIVERED", "READY").status_code == 401
     event = ItemStatusEvent.objects.first()
