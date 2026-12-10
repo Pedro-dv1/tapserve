@@ -19,7 +19,7 @@ from rest_framework.exceptions import (
 
 from apps.organizations.models import Unit
 from common.idempotency import remember, replay
-from common.network import client_address, require_pin_network
+from common.network import client_address
 
 from .authentication import StaffIdentity
 from .models import AuditEvent, Permission, Role, Staff
@@ -52,8 +52,6 @@ def rate_limit(key: str, limit: int, window_seconds: int = 300) -> None:
 
 def authenticate_staff(request, data: dict[str, str], strong: bool) -> Staff:
     rate_limit("staff-ip:" + client_address(request), 30)
-    if not strong:
-        require_pin_network(request)
     identifier = data["username"] if strong else data["login_code"]
     rate_limit(f"staff-identity:{data['company']}:{data['unit']}:{identifier}", 5)
     scope = {

@@ -110,12 +110,9 @@ POSTGRES_PORT=5432
 DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1
 CSRF_TRUSTED_ORIGINS=http://127.0.0.1:5173,http://localhost:5173
 PUBLIC_APP_ORIGIN=http://127.0.0.1:5173
-STAFF_PIN_NETWORKS=127.0.0.1/32,::1/128
 ```
 
 Substitua o valor de `POSTGRES_PASSWORD` pela senha definida na etapa anterior. Preserve os valores gerados para `DJANGO_SECRET_KEY` e `TAPSERVE_TOKEN_KEYS`.
-
-`STAFF_PIN_NETWORKS` define as redes autorizadas a usar login por PIN. O exemplo acima permite o acesso local pelo próprio computador.
 
 Cada instalação tem seu próprio banco, contas, arquivos e links de mesas. O repositório não inclui o banco nem o arquivo `.env` de outra instalação. As mídias de desenvolvimento ficam em `.local/media/`.
 
@@ -220,13 +217,7 @@ Substitua `192.168.1.100` pelo IP real do seu computador. O celular deve estar n
 
 Abra `http://IP-DO-COMPUTADOR:5173` no celular. O launcher configura os hosts, as origens de CSRF/WebSocket e a origem dos links de mesa para esse endereço. Copie novamente o link da mesa pelo painel para usá-lo no celular.
 
-Para permitir também o **login da equipe por PIN** na rede local, acrescente a rede confiável a `STAFF_PIN_NETWORKS` em `backend/.env`. Exemplo para uma rede `192.168.1.x`:
-
-```dotenv
-STAFF_PIN_NETWORKS=127.0.0.1/32,::1/128,192.168.1.0/24
-```
-
-Use o endereço de rede que corresponde ao seu ambiente. Esse ajuste não é necessário para o acesso do cliente ao cardápio por link/QR Code. A gravação NFC depende do suporte do navegador, do dispositivo e de um contexto seguro; o acesso por link ou QR Code continua disponível.
+A gravação NFC depende do suporte do navegador, do dispositivo e de um contexto seguro. O acesso por link ou QR Code continua disponível.
 
 ## Testes e verificações
 
@@ -299,7 +290,7 @@ tapserve/
 | Erro de conexão com o banco | Verifique se o PostgreSQL está ativo e se host, porta, banco, usuário e senha em `backend/.env` estão corretos. |
 | Tabelas ou relações não encontradas | Execute as migrações no banco configurado. |
 | Porta ocupada | Encerre o processo correspondente ou escolha portas alternativas no launcher. |
-| Login por PIN recusado na rede local | Confira o código individual, o PIN e `STAFF_PIN_NETWORKS`. |
+| Login por PIN recusado | Confira a empresa, a unidade, o código individual e o PIN. |
 | Link da mesa inválido | Obtenha o link da sua instalação no painel e confira se a mesa e seu acesso estão ativos. |
 | Mesa sem cardápio disponível | Confira o vínculo do ponto ao cardápio e a disponibilidade dos produtos. |
 | Servidores não iniciam ou encerram | Leia `.local/api-dev.log` e `.local/frontend-dev.log`. |

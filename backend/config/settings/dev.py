@@ -28,10 +28,6 @@ CSRF_TRUSTED_ORIGINS = env.list(  # noqa: F405
 SECURE_SSL_REDIRECT = False
 AUTHENTICATION_REQUIRE_HTTPS = False
 
-STAFF_PIN_NETWORKS = env.list(  # noqa: F405
-    "STAFF_PIN_NETWORKS", default=["127.0.0.1/32", "::1/128"]
-)
-
 if LOCAL_ENVIRONMENT:
     from django.core.exceptions import ImproperlyConfigured
 

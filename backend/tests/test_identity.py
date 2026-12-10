@@ -153,6 +153,15 @@ def test_staff_creation_rejects_foreign_role_and_mass_assignment(identity_data):
     assert created.unit_id == identity_data[0].id and check_password("234567", created.pin_hash)
     assert response.json()["permissions"] == ["VIEW_OPERATION"]
 
+    employee = Client(enforce_csrf_checks=True, REMOTE_ADDR="198.51.100.10")
+    login = post_with_csrf(
+        employee,
+        "/api/v1/staff/login/",
+        {"company": "company-a", "unit": "unit-a", "login_code": "new", "pin": "234567"},
+    )
+    assert login.status_code == 200, login.content
+    assert employee.get("/api/v1/staff/me/").json()["staff"]["id"] == str(created.id)
+
 
 def test_staff_creation_explains_invalid_pin(identity_data):
     client = owner_client(identity_data)
