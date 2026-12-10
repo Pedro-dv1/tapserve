@@ -175,7 +175,7 @@ const terms: Document = {
       <p>O acesso de operador da plataforma é separado do acesso operacional das unidades. Credenciais de provisionamento não representam acesso irrestrito de rotina aos pedidos de todas as empresas. A atuação de cada pessoa deve observar a finalidade autorizada e os controles disponíveis.</p>
     </> },
     { id: 'equipe', title: 'Contas e acessos da equipe', content: <>
-      <p>O estabelecimento define quem pode atuar em cada unidade e concede apenas as permissões necessárias. Funcionários utilizam identificação individual e PIN; funções de gestão podem exigir senha e autenticação multifator. O login por PIN está sujeito às redes autorizadas na configuração do serviço.</p>
+      <p>O estabelecimento define quem pode atuar em cada unidade e concede apenas as permissões necessárias. Funcionários utilizam identificação individual e PIN. Funções de gestão podem exigir senha e autenticação multifator.</p>
       <p>Credenciais não devem ser compartilhadas, publicadas ou utilizadas em nome de outra pessoa. A gestão deve revisar acessos, desativar os de quem deixar a operação e solicitar providências em caso de suspeita de comprometimento. A recuperação de PIN deve ser tratada com o responsável autorizado pela unidade.</p>
       <p>O sistema registra autoria e justificativas de determinadas ações. O estabelecimento deve orientar sua equipe sobre essa rastreabilidade, suas responsabilidades e o uso adequado de dados pessoais, sem presumir autorização para vigilância incompatível com a lei.</p>
     </> },

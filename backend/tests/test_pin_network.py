@@ -3,7 +3,6 @@ from django.test import Client, RequestFactory, override_settings
 from rest_framework.exceptions import PermissionDenied
 
 from common.network import client_address
-from tests.test_identity import post_with_csrf
 
 
 def test_forwarded_client_address_requires_explicit_proxy_trust():
@@ -23,31 +22,20 @@ def test_forwarded_client_address_requires_explicit_proxy_trust():
                 client_address(request)
 
 
-def test_pin_is_denied_outside_allowed_network_and_forged_headers_do_not_bypass(identity_data):
+@override_settings(AUTHENTICATION_REQUIRE_HTTPS=True, TRUSTED_PROXY_NETWORKS=["127.0.0.1/32"])
+def test_pin_login_from_public_address_requires_https(identity_data):
     client = Client(
         enforce_csrf_checks=True,
-        REMOTE_ADDR="198.51.100.10",
-        HTTP_X_TAPSERVE_CLIENT_IP="127.0.0.1",
-        HTTP_X_FORWARDED_FOR="127.0.0.1",
+        REMOTE_ADDR="127.0.0.1",
+        HTTP_X_TAPSERVE_CLIENT_IP="198.51.100.10",
+        HTTP_REFERER="https://testserver/staff/login",
     )
-    assert (
-        post_with_csrf(
-            client,
-            "/api/v1/staff/login/",
-            {"company": "company-a", "unit": "unit-a", "login_code": "waiter", "pin": "123456"},
-        ).status_code
-        == 403
-    )
-    assert (
-        post_with_csrf(
-            client,
-            "/api/v1/staff/password-login/",
-            {
-                "company": "company-a",
-                "unit": "unit-a",
-                "username": "owner",
-                "password": identity_data[-1],
-            },
-        ).status_code
-        == 200
-    )
+    token = client.get("/api/v1/csrf/", secure=True).json()["csrf_token"]
+    path = "/api/v1/staff/login/"
+    payload = {"company": "company-a", "unit": "unit-a", "login_code": "waiter", "pin": "123456"}
+    headers = {"content_type": "application/json", "HTTP_X_CSRFTOKEN": token}
+
+    assert client.post(path, payload, **headers).status_code == 403
+    response = client.post(path, payload, secure=True, **headers)
+    assert response.status_code == 200, response.content
+    assert response.json()["staff"]["id"] == str(identity_data[2].id)

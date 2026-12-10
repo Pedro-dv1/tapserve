@@ -40,7 +40,7 @@ O exemplo usa TLS nos dois trechos para preservar `request.is_secure()` e o sche
 
 O endpoint de Daphne é `ssl:port=8010:interface=127.0.0.1:privateKey=...:certKey=...`; a porta 8011 pertence ao segundo processo. Esses listeners ficam em loopback e devem permanecer inacessíveis de fora da VPS. Não usar `--proxy-headers` nesse desenho. `TRUSTED_PROXY_NETWORKS` permite apenas os endereços de loopback usados pelo nginx; o proxy sobrescreve `X-TapServe-Client-IP` com `$remote_addr` e remove Forwarded, X-Forwarded-For/Proto e X-Real-IP. O browser não escolhe o IP aceito pelo backend.
 
-Não configurar `real_ip_header` copiando um valor enviado pelo cliente. Se houver CDN/load balancer antes do nginx, é obrigatório definir seus endereços autenticados, TLS, sobrescrita de headers e controles de acesso antes de alterar esse exemplo. A rede de PIN precisa corresponder à origem efetivamente observada após proxies/VPN, e nunca deve ser 0.0.0.0/0.
+Não configurar `real_ip_header` copiando um valor enviado pelo cliente. Se houver CDN/load balancer antes do nginx, é obrigatório definir seus endereços autenticados, TLS, sobrescrita de headers e controles de acesso antes de alterar esse exemplo.
 
 `Origin` do WebSocket é preservado e validado pelo ASGI contra `CSRF_TRUSTED_ORIGINS`. Não substituir Origin pelo domínio do proxy para fazer um handshake indevido passar. HTTP mutation mantém CSRF. Proxy não repete POST (`proxy_next_upstream off`); retry de operação é decidido pela aplicação com chave idempotente.
 

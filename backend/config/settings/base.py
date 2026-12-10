@@ -133,15 +133,14 @@ STORAGES: dict[str, dict[str, object]] = {
     "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
 }
 AUTHENTICATION_REQUIRE_HTTPS = True
-STAFF_PIN_NETWORKS = env.list("STAFF_PIN_NETWORKS", default=[])
 TRUSTED_PROXY_NETWORKS = env.list("TRUSTED_PROXY_NETWORKS", default=[])
-for network in [*STAFF_PIN_NETWORKS, *TRUSTED_PROXY_NETWORKS]:
+for network in TRUSTED_PROXY_NETWORKS:
     try:
         if ip_network(network).prefixlen == 0:
             raise ValueError("Unrestricted network")
     except ValueError as error:
         raise ImproperlyConfigured(
-            "PIN/proxy networks must be explicit, restricted CIDRs"
+            "Trusted proxy networks must be explicit, restricted CIDRs"
         ) from error
 DEVICE_COOKIE_NAME = "tapserve-device"
 BROWSER_COOKIE_NAME = "tapserve-browser"

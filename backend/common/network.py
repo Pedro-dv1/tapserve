@@ -14,9 +14,3 @@ def client_address(request) -> str:
         return str(peer)
     except ValueError as error:
         raise PermissionDenied() from error
-
-
-def require_pin_network(request) -> None:
-    address = ip_address(client_address(request))
-    if not any(address in ip_network(network) for network in settings.STAFF_PIN_NETWORKS):
-        raise PermissionDenied("Acesso por PIN não permitido nesta rede. Use sua senha individual.")

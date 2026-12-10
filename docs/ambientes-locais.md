@@ -23,7 +23,7 @@ A instância identificada é PostgreSQL 17.11, serviço `postgresql-x64-17`, em 
 
 Foi mantido `django-environ`. `TAPSERVE_ENV=dev|qa` seleciona o arquivo dedicado e exige settings, banco, role, host/porta e origens correspondentes. A seleção explícita não herda o banco legado de `backend/.env`. Os quatro arquivos locais são ignorados pelo Git. Preserve suas chaves: SECRET_KEY e Fernet são independentes entre ambientes e protegem sessões, tokens, MFA e o cofre demonstrativo.
 
-As variáveis são `POSTGRES_DB/USER/PASSWORD/HOST/PORT`, `DJANGO_SETTINGS_MODULE`, `DJANGO_SECRET_KEY`, `TAPSERVE_TOKEN_KEYS`, `DJANGO_DEBUG`, `DJANGO_ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`, `PUBLIC_APP_ORIGIN`, `BACKEND_PORT`, `FRONTEND_PORT`, `STAFF_PIN_NETWORKS` e `TRUSTED_PROXY_NETWORKS`. `CORS_ALLOWED_ORIGINS` fica vazio: usa-se proxy de mesma origem, sem habilitar CORS. No frontend ficam somente `VITE_TAPSERVE_ENV`, `VITE_BACKEND_URL` e `VITE_FRONTEND_PORT`, sem segredos.
+As variáveis são `POSTGRES_DB/USER/PASSWORD/HOST/PORT`, `DJANGO_SETTINGS_MODULE`, `DJANGO_SECRET_KEY`, `TAPSERVE_TOKEN_KEYS`, `DJANGO_DEBUG`, `DJANGO_ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`, `PUBLIC_APP_ORIGIN`, `BACKEND_PORT`, `FRONTEND_PORT` e `TRUSTED_PROXY_NETWORKS`. `CORS_ALLOWED_ORIGINS` fica vazio: usa-se proxy de mesma origem, sem habilitar CORS. No frontend ficam somente `VITE_TAPSERVE_ENV`, `VITE_BACKEND_URL` e `VITE_FRONTEND_PORT`, sem segredos.
 
 HTTP `/api` e WebSocket `/ws` passam pela origem do frontend ao backend selecionado. O Vite mantém o Origin original do socket e recusa misturas de portas/modos. O cliente deriva a URL WS de `location.host`. Mídia, temporários e logs ficam em `.local/environments/<dev|qa>/media`, `tmp` e `logs`.
 
