@@ -75,10 +75,10 @@ jobs:
       - name: Site regression and production build
         working-directory: site
         run: |
-          npm test
           npm run lint
           npm run typecheck
           npm run build
+          npm test
       - name: Browser setup
         working-directory: frontend
         run: npx --no-install playwright install --with-deps chrome

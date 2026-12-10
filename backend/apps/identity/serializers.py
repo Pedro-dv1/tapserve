@@ -1,13 +1,17 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from typing import TYPE_CHECKING
 
 from rest_framework import serializers
 
 from .models import Permission, Role, Staff
 from .permissions import PERMISSION_CODES
 
-STAFF_PIN_ERRORS = dict.fromkeys(
+if TYPE_CHECKING:
+    from django_stubs_ext import StrOrPromise
+
+STAFF_PIN_ERRORS: dict[str, StrOrPromise] = dict.fromkeys(
     ("invalid", "blank", "required", "null"), "O PIN deve ter de 6 a 12 dígitos."
 )
 

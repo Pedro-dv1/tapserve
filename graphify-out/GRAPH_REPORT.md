@@ -1,58 +1,58 @@
 # Graph Report - tapserve-novo  (2026-12-10)
 
 ## Corpus Check
-- 441 files · ~270,413 words
+- 441 files · ~270,425 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 32 file(s) not represented in the graph (top: .css 14, .example 8, (none) 5)
 
 ## Summary
-- 3784 nodes · 13787 edges · 160 communities (112 shown, 48 thin omitted)
+- 3785 nodes · 13789 edges · 158 communities (114 shown, 44 thin omitted)
 - Extraction: 89% EXTRACTED · 11% INFERRED · 0% AMBIGUOUS · INFERRED: 1562 edges (avg confidence: 0.94)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `e0e365e1`
+- Built from commit: `89385f4c`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
 - Checklist por cena (29 itens)
-- identity/platform.py
+- authentication.py
 - post_with_csrf
 - request
-- AuditEvent
+- json
 - lib/api.ts
 - platform_points.py
 - orders/views.py
-- .post
-- uuid
-- shipping.py
+- accounts.py
+- owner_client
+- api.py
 - config/urls.py
 - test_google_login.py
 - Conflict
 - Icon
 - env
-- ESTADO_DO_PROJETO.md
+- Relatório de testes do release
 - documents.tsx
 - identity/views.py
-- provisioning.py
+- setup_unit.py
 - Project Operations Documentation
-- test_commerce.py
+- access/services.py
 - record
 - django_db
-- realtime.py
+- DomainConsumer
 - Build and Secret Validation
 - test_saas_billing.py
 - site/package.json
-- test_update.py
+- OrderItem
 - OwnerScreen.tsx
 - google-identity.test.mjs
-- access/services.py
+- interventions.py
 - TapServe — Asset Sheet completo V3
 - local_env.py
 - 4. Sitemap e especificação de TODAS as páginas
 - fetch_signing_keys
-- test_distributed_realtime.py
+- pytest
 - compilerOptions
 - LoadingSkeleton
 - Frontend Build Dependencies
@@ -66,30 +66,30 @@
 - qa_postgres.py
 - Authentication Schema Configuration
 - Prompts finais
-- identity/models.py
-- SessionSettlement.tsx
+- DeviceAccess
+- django_db_models_deletion
 - StaffScreen.tsx
-- AdminBilling.tsx
+- SubscriptionStatus.tsx
 - access/services.py
 - GoogleLink.tsx
 - Integrações comerciais do TapServe
 - ProbeClient
-- webhooks.py
+- create_payment
 - Anexo de tratamento de dados pessoais — minuta
 - PlatformPointManagement.tsx
 - StrictSerializer
-- PhysicalOrders.tsx
+- Contract
 - TapServe Wordmark Design
 - French Fries Demo Image
-- accounts.py
-- ExternalReceipt
+- test_activation_codes.py
+- secrets
 - 13. Conformidade jurídica e proteção de dados — instruções obrigatórias para criação das páginas legais
 - Cheeseburger Demo Image
 - Citrus Drink Demo Image
 - Contactless Brand Icon
 - TapServe — Arquitetura do Site Institucional e Comercial
 - Refinamento final da landing page TapServe — 13/11/2026
-- owner_client
+- uuid
 - 5. Inventário fechado de produção visual (59 entregáveis planejados)
 - Política de Privacidade — minuta de trabalho
 - ui.tsx
@@ -97,7 +97,7 @@
 - Instrumento de assinatura TapServe — minuta separada
 - ref_node_assert
 - 11. Entregas em ordem de execução
-- demo.py
+- point_url
 - Separate DEV and persistent QA environments
 - pages.tsx
 - 1. Identidade, layout e fotografia
@@ -109,16 +109,16 @@
 - Execução do site TapServe V3
 - Product
 - os
-- populate
+- demo.py
 - Matriz de páginas e experiência
 - test_foundation.py
 - BLOQUEIOS_EXTERNOS.md
 - access/views.py
-- change_settlement
+- ExternalReceipt
 - re
-- setup_platform.py
+- AdminBilling.tsx
 - RealtimeConnection
-- video_metadata.py
+- production.py
 - DeviceAuthentication
 - Entrega do site TapServe V3
 - catalog/views.py
@@ -130,24 +130,22 @@
 - QA técnico — 13/11/2026
 - browser.mjs
 - Socket
-- change_request
-- local-env.test.mjs
-- RequestOutput
+- AuditEvent
+- product.tsx
+- Refinamento da landing page TapServe — 13/11/2026
 - customer-refinement.mjs
-- ref_react
+- ui-harness.tsx
 - verify_environment.py
-- Command
+- 0008_auditevent_details_auditevent_device_and_more.py
 - token
 - Form
 - Input
-- NoRedirect
-- workspace_media
-- test_api_404_is_json_without_masking_auth_or_valid_endpoints
-- 0002_plans.py
+- Estado do TapServe para piloto
+- 0006_deviceadmission.py
+- 0005_production_guards.py
+- 0005_unit_menu_layout_unit_unit_menu_layout_valid.py
 - 0008_commercial_plans.py
-- 0005_product_applied_option_groups_and_more.py
 - Command
-- 0014_remove_servicerequest_request_kind_valid_and_more.py
 
 ## God Nodes (most connected - your core abstractions)
 1. `request()` - 129 edges
@@ -162,12 +160,12 @@
 10. `record()` - 88 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `Demonstração fiel e isolada` --references--> `ProductImage()`  [INFERRED]
-  site/README.md → frontend/src/components/Interface.tsx
 - `Diagnóstico da operação existente` --references--> `IsOperationalStaff`  [INFERRED]
   docs/RELEASE/AUDITORIA_TECNICA.md → backend/apps/identity/permissions.py
 - `Funcionalidades e alegações comerciais` --references--> `Company`  [INFERRED]
   docs/site/LEGAL_AUDIT.md → backend/apps/organizations/models.py
+- `Demonstração fiel e isolada` --references--> `ProductImage()`  [INFERRED]
+  site/README.md → frontend/src/components/Interface.tsx
 - `9. Asaas — cobrança física, assinatura futura e eventos` --references--> `subscription()`  [INFERRED]
   TAPSERVE_SUPERPROMPT_CODEX_2026-11-23.md → backend/tests/test_saas_billing.py
 - `Auditoria visual e funcional concluída` --references--> `decode()`  [INFERRED]
@@ -181,135 +179,131 @@
 - **Safe additive seed preservation** — docs_seeds_dev_qa_environment_seed, docs_seeds_dev_qa_idempotent_preservation, docs_seeds_dev_qa_seed_manifest, docs_seeds_dev_qa_credential_vault [EXTRACTED 1.00]
 - **Tenant-scoped restaurant service** — readme_tapserve, readme_customer_access, readme_staff_roles, readme_tenant_isolation [EXTRACTED 1.00]
 
-## Communities (160 total, 48 thin omitted)
+## Communities (158 total, 44 thin omitted)
 
 ### Community 0 - "Checklist por cena (29 itens)"
 Cohesion: 0.06
 Nodes (34): Checklist por cena (29 itens), D01 — Hambúrguer (P0), D02 — Batata frita (P0), D03 — Refrigerante (P0), D04 — Água (P0), D05 — Brownie (P0), D06 — Milk-shake (P0), D07 — Sanduíche de frango (P0) (+26 more)
 
-### Community 1 - "identity/platform.py"
-Cohesion: 0.10
-Nodes (12): CompanyInput, CompanyOutput, Meta, IsPlatformOperator, PlatformAuthentication, PlatformCompanyView, PlatformIdentityOutput, PlatformLoginInput (+4 more)
-
 ### Community 2 - "post_with_csrf"
-Cohesion: 0.07
-Nodes (66): ItemEditInput, OrderBatch, Channel, Meta, OrderItem, Fulfillment, Meta, State (+58 more)
+Cohesion: 0.10
+Nodes (50): OrderBatch, Channel, Meta, ServiceSession, Meta, State, OrderInput, submit_order() (+42 more)
 
 ### Community 3 - "request"
-Cohesion: 0.07
-Nodes (78): Toast(), submit(), active, available, CatalogManagement(), closeEditor(), save(), entity() (+70 more)
+Cohesion: 0.05
+Nodes (92): normalizeSearch(), SearchCombobox(), submit(), SearchSuggestion, Toast(), update(), removeParticipant(), Photo (+84 more)
 
-### Community 4 - "AuditEvent"
-Cohesion: 0.11
-Nodes (30): AuditEvent, Meta, assert_no_refresh(), test_abandoned_mfa_session_cannot_open_staff_websocket(), scenario(), test_listener_failure_is_logged_closed_and_next_connection_resubscribes(), scenario(), unavailable() (+22 more)
+### Community 4 - "json"
+Cohesion: 0.08
+Nodes (29): Role, DomainEvent, Meta, ProductionAssignment, Meta, test_customer_profile(), test_committed_order_notifies_two_independent_native_asgi_processes(), test_operational_profile() (+21 more)
 
 ### Community 5 - "lib/api.ts"
-Cohesion: 0.10
-Nodes (32): App(), CustomerScreen, HealthScreen(), OwnerScreen, PlatformScreen, PublicLegalPage, SessionReceipt, StaffScreen (+24 more)
+Cohesion: 0.07
+Nodes (44): App(), CustomerScreen, HealthScreen(), OwnerScreen, PlatformScreen, PublicLegalPage, SessionReceipt, StaffScreen (+36 more)
 
 ### Community 6 - "platform_points.py"
-Cohesion: 0.09
-Nodes (21): audit_plate(), change_binding(), change_plate(), development_origin(), plate_data(), PlateInput, record_reading(), PlatformPlateList (+13 more)
+Cohesion: 0.04
+Nodes (60): audit_plate(), change_binding(), change_plate(), development_origin(), plate_data(), PlateInput, record_reading(), create_points() (+52 more)
 
 ### Community 7 - "orders/views.py"
-Cohesion: 0.06
-Nodes (44): PointOutput, Meta, live_devices(), PublicView, PublicProductImageView, ProductionItemOutput, Meta, work_items() (+36 more)
+Cohesion: 0.07
+Nodes (29): BatchOutput, Meta, ManualOrderInput, OrderLineInput, OrderReceiptOutput, ParticipantInput, ParticipantOutput, Meta (+21 more)
 
-### Community 8 - ".post"
-Cohesion: 0.16
-Nodes (10): activate_owner(), CompanyOnboardingView, configure_initial_points(), create_registration(), memberships(), owner_session(), provision_owner(), GoogleResumeView (+2 more)
+### Community 8 - "accounts.py"
+Cohesion: 0.05
+Nodes (43): AccountEmailView, AccountTokenView, activate_owner(), ActivationCompanyInput, allow_request(), CompanyInput, CompanyOnboardingView, configure_initial_points() (+35 more)
 
-### Community 9 - "uuid"
-Cohesion: 0.08
-Nodes (43): Permission, SessionLifecycleEvent, Meta, RequestBoundaryMiddleware, test_public_menu_and_quote_enforce_scope_choices_and_stale_availability(), pin_client(), post_with_csrf(), test_company_and_sibling_unit_are_scoped_in_every_staff_method() (+35 more)
+### Community 9 - "owner_client"
+Cohesion: 0.07
+Nodes (48): Permission, test_images_are_reencoded_and_invalid_content_is_rejected(), test_identifier_and_presence_permissions_are_scoped(), test_staff_idempotency_same_name_soft_delete_and_revocation(), owner_client(), pin_client(), test_company_and_sibling_unit_are_scoped_in_every_staff_method(), test_database_blocks_cross_unit_roles_and_audit_mutation() (+40 more)
 
-### Community 10 - "shipping.py"
+### Community 10 - "api.py"
 Cohesion: 0.09
-Nodes (20): cipher(), NoRedirects, ShippingConnection, settings_data(), access_token(), api(), authorization_url(), configured() (+12 more)
+Nodes (8): CatalogSchema, CsrfSerializer, CsrfView, HealthSerializer, HealthView, not_found(), page_serializer(), server_error()
 
 ### Community 11 - "config/urls.py"
-Cohesion: 0.04
-Nodes (61): AdmissionClaimView, AdmissionDecisionView, AdmissionPollView, NfcAuthorizeView, RevokePointDevicesView, StaffAdmissionsView, CanManagePoints, PointMenuOptionDetailView (+53 more)
+Cohesion: 0.07
+Nodes (45): AdmissionClaimView, AdmissionDecision, AdmissionDecisionView, AdmissionOutput, Meta, AdmissionPollView, AdmissionQuery, invalidate_admissions() (+37 more)
 
 ### Community 12 - "test_google_login.py"
-Cohesion: 0.25
-Nodes (20): GoogleCredentialChallenge, GoogleIdentity, gis_start(), gis_submit(), post(), start(), test_existing_email_is_linked_only_after_password_authentication(), test_gis_activation_creates_owner_only_after_valid_invitation() (+12 more)
+Cohesion: 0.30
+Nodes (18): GoogleCredentialChallenge, GoogleIdentity, gis_start(), gis_submit(), post(), start(), test_existing_email_is_linked_only_after_password_authentication(), test_gis_activation_creates_owner_only_after_valid_invitation() (+10 more)
 
 ### Community 13 - "Conflict"
 Cohesion: 0.05
-Nodes (84): create_point_record(), validated(), validated_password(), CancelView, PlatformPlanChangeView, attempt(), run(), attach_label() (+76 more)
+Nodes (83): NoRedirects, checkout_available(), attempt(), run(), attach_label(), cancel_label(), label_command(), print_label() (+75 more)
 
 ### Community 14 - "Icon"
-Cohesion: 0.08
-Nodes (51): Origem e fidelidade das interfaces, NotFound(), FulfillmentBadge(), Button(), CustomerHeader(), EmptyState(), Icon(), ParticipantChip() (+43 more)
+Cohesion: 0.07
+Nodes (64): Origem e fidelidade das interfaces, ActionNotice, ActionPopup(), ConfirmDialog(), Feedback(), FulfillmentBadge(), Button(), CustomerHeader() (+56 more)
 
 ### Community 15 - "env"
 Cohesion: 0.05
 Nodes (42): concurrency, cancel-in-progress, group, DJANGO_SETTINGS_MODULE, POSTGRES_DB, POSTGRES_HOST, POSTGRES_PASSWORD, POSTGRES_PORT (+34 more)
 
-### Community 16 - "ESTADO_DO_PROJETO.md"
-Cohesion: 0.12
-Nodes (13): Atualização do self-service para o piloto, Auditoria técnica do MVP, Diagnóstico da operação existente, Entregas desta execução, Escopo alterado nesta etapa, Estado do TapServe para piloto, Pendências para o restaurante, Registro da avaliação anterior por critério (+5 more)
+### Community 16 - "Relatório de testes do release"
+Cohesion: 0.33
+Nodes (6): Registro de validações anteriores, Regressão integral de linha de base, Relatório de testes do release, Repetições direcionadas e ensaios, Validação da jornada de uma conta nova, restore()
 
 ### Community 17 - "documents.tsx"
-Cohesion: 0.14
-Nodes (13): contact, Document, legalDocuments, LegalKind, legalSources, legalVersion, privacy, Section (+5 more)
+Cohesion: 0.16
+Nodes (12): contact, Document, legalDocuments, LegalKind, legalSources, legalVersion, privacy, Section (+4 more)
 
 ### Community 18 - "identity/views.py"
-Cohesion: 0.11
-Nodes (23): Role, Meta, ContextOutput, ListQuery, PasswordLoginInput, PinLoginInput, RoleOutput, Meta (+15 more)
+Cohesion: 0.06
+Nodes (34): CanManagePoints, CanManageMenu, CanManageStaff, IsActiveStaff, IsAuthenticatedStaff, ContextOutput, ListQuery, PasswordLoginInput (+26 more)
 
-### Community 19 - "provisioning.py"
-Cohesion: 0.22
-Nodes (5): Command, configure_unit(), assign_responsible(), provision_first_unit(), initialize_roles()
+### Community 19 - "setup_unit.py"
+Cohesion: 0.12
+Nodes (3): Migration, Command, Command
 
 ### Community 20 - "Project Operations Documentation"
 Cohesion: 0.16
 Nodes (16): Channels 4.3.2 Daphne 4.2.3 asgiref 3.12.1, Pinned Python runtime dependencies, Argon2 25.1.0 cryptography 50.0.2, Pytest Ruff Mypy pip-audit Bandit dependencies, Real device approval and expiring customer admission, Portuguese TapServe responsive React entry shell, TapServe SVG favicon, Python 3.12 Django 5.2 REST backend (+8 more)
 
-### Community 21 - "test_commerce.py"
-Cohesion: 0.09
-Nodes (36): admission_for(), active_device(), exchange(), usable_tag(), commercial_operation_allowed(), company_has_financial_access(), operation_restricted(), next_month() (+28 more)
+### Community 21 - "access/services.py"
+Cohesion: 0.06
+Nodes (70): admission_for(), active_device(), browser_nonce(), cipher(), create_point(), create_point_record(), create_unit_points(), exchange() (+62 more)
 
 ### Community 22 - "record"
-Cohesion: 0.06
-Nodes (81): FulfillmentSelector(), QuantitySelector(), normalizeSearch(), SearchCombobox(), submit(), SearchSuggestion, afterFailedSubmission(), decodeCart() (+73 more)
+Cohesion: 0.07
+Nodes (77): FulfillmentSelector(), ErrorState(), PopularityBadge(), QuantitySelector(), afterFailedSubmission(), decodeCart(), emptyCart(), orderPayload() (+69 more)
 
 ### Community 24 - "django_db"
-Cohesion: 0.02
-Nodes (63): Migration, Migration, Migration, Migration, Migration, revoke_legacy_access(), Migration, Migration (+55 more)
+Cohesion: 0.03
+Nodes (31): Migration, Migration, Migration, Migration, Migration, Migration, Migration, Migration (+23 more)
 
-### Community 25 - "realtime.py"
-Cohesion: 0.13
-Nodes (7): acquire(), audience(), connection_parameters(), DomainConsumer, listen(), renew(), socket_meta()
+### Community 25 - "DomainConsumer"
+Cohesion: 0.29
+Nodes (5): audience(), connection_parameters(), DomainConsumer, listen(), renew()
 
 ### Community 26 - "Build and Secret Validation"
 Cohesion: 0.14
 Nodes (9): findings(), main(), EntryAssets, inspect_bundle(), main(), reference_file(), self_check(), smoke() (+1 more)
 
 ### Community 27 - "test_saas_billing.py"
-Cohesion: 0.10
-Nodes (63): create_checkout(), grace_days(), lock_managed_company(), require_capacity(), require_operation(), cancel_provider(), expire_canceled_periods(), queue_notifications() (+55 more)
+Cohesion: 0.06
+Nodes (88): api(), AsaasRejected, AsaasUnavailable, configured(), hosted_document(), json_body(), resource(), webhook_configured() (+80 more)
 
 ### Community 28 - "site/package.json"
 Cohesion: 0.06
 Nodes (40): dependencies, react@19.3.0, react-dom@19.3.0, devDependencies, eslint@10.11.0, playwright@1.62.1, @types/react@19.3.0, @types/react-dom@19.3.0 (+32 more)
 
-### Community 29 - "test_update.py"
-Cohesion: 0.10
-Nodes (39): resolve_staff(), StaffIdentity, StaffSessionAuthentication, Staff, Meta, checked_grants(), create_staff(), delete_staff() (+31 more)
+### Community 29 - "OrderItem"
+Cohesion: 0.08
+Nodes (44): ItemStatusEvent, OrderItem, Fulfillment, Meta, State, SelectedOption, Meta, SessionParticipant (+36 more)
 
 ### Community 30 - "OwnerScreen.tsx"
-Cohesion: 0.12
-Nodes (32): Checkout, GoogleConfig, Plan, phoneDisplay(), phoneValue(), validPhone(), methods, contractSteps (+24 more)
+Cohesion: 0.17
+Nodes (22): write(), contractSteps, OwnerFrame(), OwnerMembership, OwnerUnitChoice(), SelectField(), Terms(), unitChoiceSteps (+14 more)
 
 ### Community 31 - "google-identity.test.mjs"
 Cohesion: 0.07
-Nodes (13): hooks, hooks, output, parent, report, root, { values }, port (+5 more)
+Nodes (13): googlePages, localReferrerPolicy, output, parent, report, root, { values }, port (+5 more)
 
-### Community 32 - "access/services.py"
-Cohesion: 0.06
-Nodes (49): admission_data(), AdmissionDecision, decide_admission(), _decide_admission(), invalidate_admissions(), NfcActionInput, create_points(), batch_point_rows() (+41 more)
+### Community 32 - "interventions.py"
+Cohesion: 0.11
+Nodes (17): change_item(), item_record(), ItemCancelInput, ItemCommand, ItemEditInput, OrderingSettingsInput, OrderPolicyInput, OrderPolicyOutput (+9 more)
 
 ### Community 33 - "TapServe — Asset Sheet completo V3"
 Cohesion: 0.10
@@ -324,20 +318,20 @@ Cohesion: 0.07
 Nodes (28): 0. Hierarquia das fontes, escopo e restrições, 1. Objetivo e conceito criativo, 2. Plano de execução contínua (faça tudo em sequência), 3. Padrão de assets e uso da plaquinha fornecida, 4.0 Navegação e componentes globais, 4.10 `/duvidas`, 4.11 `/sobre`, 4.12 `/privacidade` (+20 more)
 
 ### Community 36 - "fetch_signing_keys"
-Cohesion: 0.17
-Nodes (13): decode64(), fetch_signing_keys(), GoogleProviderError, InvalidGoogleIdentity, jwks_ttl(), provider_json(), signing_key(), verify_token() (+5 more)
+Cohesion: 0.15
+Nodes (15): decode64(), fetch_signing_keys(), GoogleProviderError, InvalidGoogleIdentity, jwks_ttl(), provider_json(), signing_key(), verify_token() (+7 more)
 
-### Community 37 - "test_distributed_realtime.py"
-Cohesion: 0.08
-Nodes (11): connection(), test_customer_profile(), test_committed_order_notifies_two_independent_native_asgi_processes(), scenario(), test_operational_profile(), test_lab_backup_never_overwrites_existing_archive(), test_lab_restore_rejects_non_disposable_or_nonlocal_configuration(), test_production_examples_preserve_transport_and_token_log_boundaries() (+3 more)
+### Community 37 - "pytest"
+Cohesion: 0.10
+Nodes (24): SessionLifecycleEvent, Meta, SessionPoint, Meta, ProductionQuery, test_api_404_is_json_without_masking_auth_or_valid_endpoints(), session_item(), test_delivery_scope_states_permissions_and_constant_queries() (+16 more)
 
 ### Community 38 - "compilerOptions"
 Cohesion: 0.09
 Nodes (21): compilerOptions, allowImportingTsExtensions, exactOptionalPropertyTypes, isolatedModules, jsx, lib, module, moduleResolution (+13 more)
 
 ### Community 39 - "LoadingSkeleton"
-Cohesion: 0.07
-Nodes (64): ErrorState(), LoadingSkeleton(), useSuccessToast(), decodeBatches(), DeliveryAction(), ItemContent(), Operation(), load() (+56 more)
+Cohesion: 0.06
+Nodes (56): SecretInput(), useSuccessToast(), decodeBatches(), DeliveryAction(), ItemContent(), SessionOrders(), StatusAction(), submit() (+48 more)
 
 ### Community 40 - "Frontend Build Dependencies"
 Cohesion: 0.06
@@ -352,20 +346,20 @@ Cohesion: 0.11
 Nodes (18): 4. Páginas internas — roteiro completo, P01 — Como funciona (`/como-funciona`), P02 — Funcionalidades (`/funcionalidades`), P03 — NFC e QR Code (`/nfc-e-qr-code`), P04 — Para quem é (`/para-quem`) [P1], P05 — Planos (`/planos`), P06 — Demonstração (`/demonstracao`), P07 — Contato (`/contato`) (+10 more)
 
 ### Community 43 - "PlatformCommerce.tsx"
-Cohesion: 0.12
-Nodes (19): addressFields, AddressFields(), Audit, boxFields, Code, Detail, Form(), NDEF() (+11 more)
+Cohesion: 0.08
+Nodes (34): PrimaryAction(), addressFields, AddressFields(), cardFields, Commerce, Contract, financialLabels, newSelection() (+26 more)
 
 ### Community 44 - "subprocess"
 Cohesion: 0.24
 Nodes (6): database_arguments(), executable(), main(), configure_local_tokens(), main(), main()
 
 ### Community 45 - "google_login.py"
-Cohesion: 0.09
-Nodes (22): allow_request(), sign_in_owner(), signup_enabled(), authorize_intent(), callback_uri(), complete_link(), configured(), CredentialInput (+14 more)
+Cohesion: 0.08
+Nodes (26): ActivationDetailsInput, ContactInput, ActivationCompleteInput, authorize_intent(), callback_uri(), complete_link(), CompleteInput, configured() (+18 more)
 
 ### Community 46 - "video.py"
-Cohesion: 0.19
-Nodes (10): validate_video(), box(), element(), mp4_metadata(), webm_metadata(), test_video_content_validation_rejects_spoofs_oversize_and_missing_probe(), test_presence_counts_live_acknowledged_devices_and_expires(), test_video_accepts_large_bounded_content_and_rejects_mismatched_extension() (+2 more)
+Cohesion: 0.12
+Nodes (14): inspect_mp4(), visit(), inspect_video(), inspect_webm(), MediaReader, validate_video(), box(), element() (+6 more)
 
 ### Community 47 - "SUPERPROMPT CODEX — IMPLEMENTAÇÃO INTEGRAL DA CONTRATAÇÃO, ASSINATURA, NFC, LOGÍSTICA E VENDAS PRESENCIAIS DO TAPSERVE"
 Cohesion: 0.10
@@ -383,53 +377,53 @@ Nodes (5): IdentityConfig, DeviceCookieScheme, PlatformCookieScheme, StaffCookie
 Cohesion: 0.10
 Nodes (20): D01 — D01-demo-burger, D02 — D02-demo-fries, D03 — D03-demo-soda, D04 — D04-demo-water, D05 — D05-demo-brownie, D06 — D06-demo-milkshake, D07 — D07-demo-chicken, D08 — D08-demo-salad (+12 more)
 
-### Community 51 - "identity/models.py"
-Cohesion: 0.07
-Nodes (50): DeviceAccess, Meta, DeviceAdmission, Meta, ServicePoint, Kind, Meta, connected_devices() (+42 more)
+### Community 51 - "DeviceAccess"
+Cohesion: 0.08
+Nodes (32): DeviceAccess, Meta, connected_devices(), digest(), live_devices(), StaffIdentity, RealtimeLease, Meta (+24 more)
 
-### Community 52 - "SessionSettlement.tsx"
-Cohesion: 0.12
-Nodes (23): count, dateLabel(), Group, periods, Report, ReportBreakdown(), SalesReportResults(), Action (+15 more)
+### Community 52 - "django_db_models_deletion"
+Cohesion: 0.04
+Nodes (23): Migration, Migration, Migration, Migration, Migration, Migration, Migration, Migration (+15 more)
 
 ### Community 53 - "StaffScreen.tsx"
-Cohesion: 0.06
-Nodes (52): ErrorBoundary, SecretInput(), SuccessContext, ToastProvider(), AccountMenu(), AdminLayout(), AttendantLayout(), UnitSelector() (+44 more)
+Cohesion: 0.09
+Nodes (35): AccountMenu(), AdminLayout(), AttendantLayout(), MobileNavigation(), adminNavigation, attendantNavigation, isManagement(), ownerNavigation (+27 more)
 
-### Community 54 - "AdminBilling.tsx"
-Cohesion: 0.11
-Nodes (31): subscriptionStatusPath, AdminBilling(), load(), save(), authorization, checks, notices, Billing (+23 more)
+### Community 54 - "SubscriptionStatus.tsx"
+Cohesion: 0.17
+Nodes (21): AdminBilling(), load(), save(), dateLabel(), money(), Payment, read(), syncSubscription() (+13 more)
 
 ### Community 55 - "access/services.py"
-Cohesion: 0.10
-Nodes (22): PhotoMetadataInput, PhotoUploadInput, ProductPhotosView, ProductPhotoView, PublicProductPhotoView, PhotoOutput, Meta, available_products() (+14 more)
+Cohesion: 0.08
+Nodes (28): PublicUnitLogoView, PhotoMetadataInput, PhotoUploadInput, ProductPhotosView, ProductPhotoView, PublicProductPhotoView, ProductPhoto, Meta (+20 more)
 
 ### Community 56 - "GoogleLink.tsx"
-Cohesion: 0.20
-Nodes (16): GoogleButton(), fail(), initialize(), render(), Props, destinations, GoogleChallenge, GoogleSdk (+8 more)
+Cohesion: 0.15
+Nodes (17): GoogleButton(), fail(), initialize(), render(), Props, destinations, GoogleChallenge, GoogleSdk (+9 more)
 
 ### Community 58 - "Integrações comerciais do TapServe"
 Cohesion: 0.20
 Nodes (10): Ambientes e rotas, Configuração no Asaas, Configuração no Melhor Envio, Configuração operacional em /platform, Integrações comerciais do TapServe, Inventário de arquivos desta entrega, Limites operacionais a validar, Migração, reconciliação e homologação (+2 more)
 
-### Community 60 - "webhooks.py"
-Cohesion: 0.12
-Nodes (34): api(), AsaasRejected, AsaasUnavailable, hosted_checkout(), hosted_document(), json_body(), money(), resource() (+26 more)
+### Community 60 - "create_payment"
+Cohesion: 0.22
+Nodes (7): order_data(), OrderPaymentView, create_payment(), lookup(), reconcile_order(), DetailView, OrdersView
 
 ### Community 61 - "Anexo de tratamento de dados pessoais — minuta"
 Cohesion: 0.17
 Nodes (11): 10. Responsabilidades, revisão e aceite, 1. Partes e papéis por finalidade, 2. Objeto, categorias e instruções, 3. Deveres do estabelecimento e do fornecedor, 4. Dados sensíveis e menores, 5. Segurança e evidências, 6. Suboperadores e transferências internacionais, 7. Direitos dos titulares e solicitações de autoridades (+3 more)
 
 ### Community 62 - "PlatformPointManagement.tsx"
-Cohesion: 0.17
-Nodes (21): lockTag(), nfcCapabilities(), nfcError(), NfcReader, Reading, readTag(), verifyTag(), Window (+13 more)
+Cohesion: 0.09
+Nodes (38): lockTag(), nfcCapabilities(), nfcError(), NfcReader, Reading, readTag(), verifyTag(), Window (+30 more)
 
 ### Community 63 - "StrictSerializer"
-Cohesion: 0.07
-Nodes (31): AdmissionOutput, Meta, AdmissionQuery, OwnerContextView, TokenInput, CheckoutInput, OnboardingUpdateInput, UnitCreateInput (+23 more)
+Cohesion: 0.09
+Nodes (27): OwnerContextView, TokenInput, CheckoutInput, OnboardingUpdateInput, UnitCreateInput, Address, Card, CardInput (+19 more)
 
-### Community 64 - "PhysicalOrders.tsx"
-Cohesion: 0.13
-Nodes (21): money(), monthlyQuote(), Contract(), changeStep(), checkout(), Summary(), PrimaryAction(), cardFields (+13 more)
+### Community 64 - "Contract"
+Cohesion: 0.53
+Nodes (5): monthlyQuote(), Contract(), changeStep(), checkout(), Summary()
 
 ### Community 65 - "TapServe Wordmark Design"
 Cohesion: 0.50
@@ -439,13 +433,13 @@ Nodes (4): Bold black TapServe lettering, Contactless card symbol, TapServe bran
 Cohesion: 0.67
 Nodes (3): French fries, Ketchup accompaniment, French fries photograph
 
-### Community 67 - "accounts.py"
-Cohesion: 0.06
-Nodes (65): AccountEmailView, AccountTokenView, ActivationCompanyInput, CompanyInput, OwnerLoginView, PasswordRecoveryView, PasswordResetView, ProvisionLogoutView (+57 more)
+### Community 67 - "test_activation_codes.py"
+Cohesion: 0.12
+Nodes (35): digest_code(), lock_available_code(), ActivationCode, Meta, next_month(), code_mode(), generate(), operator() (+27 more)
 
-### Community 68 - "ExternalReceipt"
-Cohesion: 0.33
-Nodes (5): ExternalReceipt, Meta, Method, ExternalReceiptOutput, Meta
+### Community 68 - "secrets"
+Cohesion: 0.12
+Nodes (18): connection(), Command, MfaChallenge, Meta, MfaCredential, RateBucket, expired_device(), run_maintenance() (+10 more)
 
 ### Community 69 - "13. Conformidade jurídica e proteção de dados — instruções obrigatórias para criação das páginas legais"
 Cohesion: 0.15
@@ -456,12 +450,12 @@ Cohesion: 0.18
 Nodes (10): 0. Decisão central de produto e posicionamento, 10. Conteúdo e limites do que podemos afirmar, 12. Insumos necessários para produzir os materiais reais, 3. HOME (`/`) — roteiro de 13 seções, 6. Matriz de imagem por página, 7. Regras de animação e interação, 9. Arquitetura técnica sugerida, Cinco momentos especiais (+2 more)
 
 ### Community 92 - "Refinamento final da landing page TapServe — 13/11/2026"
-Cohesion: 0.09
-Nodes (19): Alterações implementadas, Auditoria visual e funcional concluída, Causas e correções das imagens, Limites e publicação, Principais arquivos modificados, Refinamento final da landing page TapServe — 13/11/2026, Status, Verificação já concluída (+11 more)
+Cohesion: 0.11
+Nodes (14): Manifesto completo de assets V3, Alterações implementadas, Auditoria visual e funcional concluída, Causas e correções das imagens, Limites e publicação, Principais arquivos modificados, Refinamento final da landing page TapServe — 13/11/2026, Status (+6 more)
 
-### Community 93 - "owner_client"
-Cohesion: 0.07
-Nodes (29): Role, test_menu_summary_uses_canonical_point_identification(), patch(), test_identifier_rotation_disable_association_and_qr_preserve_session(), test_video_upload_retry_replace_remove_range_and_failed_write_cleanup(), test_point_number_name_optional_reason_preserves_token_and_session(), test_reusable_groups_direct_options_quote_snapshots_and_scope(), test_staff_idempotency_same_name_soft_delete_and_revocation() (+21 more)
+### Community 93 - "uuid"
+Cohesion: 0.15
+Nodes (15): test_policy_http_conflict_preserves_winner_and_allows_explicit_rebase(), edit(), send(), call_body(), status_body(), test_call_claim_race_yields_one_responsible_staff(), test_calls_on_free_point_are_idempotent_then_join_first_occupation(), test_free_point_notifications_do_not_leak_to_other_free_point_or_rollback() (+7 more)
 
 ### Community 94 - "5. Inventário fechado de produção visual (59 entregáveis planejados)"
 Cohesion: 0.29
@@ -472,8 +466,8 @@ Cohesion: 0.18
 Nodes (10): 1. Quem trata os dados e o que este documento abrange, 2. Navegação e demonstração do site, 3. Contatos iniciados pelo visitante, 4. Dados na plataforma operacional, 5. Compartilhamento e transferências, 6. Conservação e eliminação, 7. Direitos e como encaminhar uma solicitação, 8. Segurança e incidentes (+2 more)
 
 ### Community 97 - "ui.tsx"
-Cohesion: 0.21
-Nodes (9): App(), notFoundRoute, routeFor(), routes, root, route, render(), port (+1 more)
+Cohesion: 0.16
+Nodes (15): App(), Icon(), MobileMenu(), navLinks, configured, loginUrl, registrationUrl, notFoundRoute (+7 more)
 
 ### Community 98 - "tsconfig.ui-tests.json"
 Cohesion: 0.50
@@ -484,24 +478,24 @@ Cohesion: 0.20
 Nodes (9): 1. Partes, representação e documentos, 2. Objeto e limites verificáveis, 3. Plano, capacidade e preço, 4. Ciclo, cobrança e alterações, 5. Implantação, responsabilidades e suporte, 6. Acesso, segurança e dados, 7. Suspensão, encerramento e saída, 8. Propriedade intelectual, responsabilidade e revisão (+1 more)
 
 ### Community 100 - "ref_node_assert"
-Cohesion: 0.06
-Nodes (15): contrast(), css, luminance(), call, cancellations, concurrentPolicy, errors, launchers (+7 more)
+Cohesion: 0.07
+Nodes (13): contrast(), css, luminance(), hooks, pending, state, Call, calls (+5 more)
 
 ### Community 101 - "11. Entregas em ordem de execução"
 Cohesion: 0.40
 Nodes (5): 11. Entregas em ordem de execução, Fase A — Base verdadeira, Fase B — Arte e layout, Fase C — Desenvolvimento comercial, Fase D — Qualidade e publicação
 
-### Community 102 - "demo.py"
-Cohesion: 0.30
-Nodes (12): point_url(), admitted_device(), advance(), browser_request(), call(), new_batch(), scenarios(), validated() (+4 more)
+### Community 102 - "point_url"
+Cohesion: 0.52
+Nodes (3): qr_response(), svg_for(), point_url()
 
 ### Community 103 - "Separate DEV and persistent QA environments"
 Cohesion: 0.22
 Nodes (15): AI-generated burger fries lemonade menu photos, Validated WEBP product image API, Explicit environment and database destination validation, DEV tapserve_dev role tapserve_dev_user ports 8004 5177, Manifest-validated disposable PostgreSQL test laboratory, Separate DEV and persistent QA environments, QA tapserve_qa role tapserve_qa_user ports 8003 5176, Environment-specific cookies secrets and same-origin proxy (+7 more)
 
 ### Community 104 - "pages.tsx"
-Cohesion: 0.15
-Nodes (35): Validações e evidências, Demo(), DesktopScreen(), journey, Journey(), NfcPlaque(), OperationFlow(), PhonePreview() (+27 more)
+Cohesion: 0.26
+Nodes (20): Demo(), Journey(), PhonePreview(), Accordion(), ContactButtons(), FinalCTA(), Heading(), LinkButton() (+12 more)
 
 ### Community 105 - "1. Identidade, layout e fotografia"
 Cohesion: 0.50
@@ -520,8 +514,8 @@ Cohesion: 0.67
 Nodes (3): 2. Navegação pública (sitemap), Canais oficiais — regra obrigatória para todo o site, O que lançar primeiro
 
 ### Community 109 - "Auditoria jurídica e de dados — TapServe"
-Cohesion: 0.18
-Nodes (9): Segurança, privacidade e operação, Auditoria jurídica e de dados — TapServe, Bloqueio de lançamento e revisão, Capturas reais e acesso seguro, Escopo e método, Fontes oficiais consultadas em 13/11/2026, Funcionalidades e alegações comerciais, Inventário do site e decisão sobre cookies (+1 more)
+Cohesion: 0.11
+Nodes (12): Segurança, privacidade e operação, Direção e revisão, Prompts e produção de imagens — TapServe V3, Auditoria jurídica e de dados — TapServe, Bloqueio de lançamento e revisão, Capturas reais e acesso seguro, Escopo e método, Fontes oficiais consultadas em 13/11/2026 (+4 more)
 
 ### Community 110 - "Cancelamento e reembolso — minuta"
 Cohesion: 0.22
@@ -532,16 +526,16 @@ Cohesion: 0.22
 Nodes (8): 14/11/2026 — Preloader do site, Conferências e ajustes finais, Decisões e conflitos registrados antes da implementação, Direção de arte, Execução do site TapServe V3, Fases em sequência, Fontes e escopo, Segurança da implementação
 
 ### Community 112 - "Product"
-Cohesion: 0.06
-Nodes (42): Migration, Category, Meta, Menu, Option, Meta, OptionGroup, Meta (+34 more)
+Cohesion: 0.07
+Nodes (34): Category, Meta, Menu, Option, Meta, OptionGroup, Meta, Product (+26 more)
 
 ### Community 113 - "os"
-Cohesion: 0.18
+Cohesion: 0.14
 Nodes (4): inspect_token_and_pipe(), handle_security(), sddl(), probe()
 
-### Community 114 - "populate"
-Cohesion: 0.22
-Nodes (14): atomic_write(), credential_path(), credentials(), ensure(), load_manifest(), make_catalog(), make_point(), populate() (+6 more)
+### Community 114 - "demo.py"
+Cohesion: 0.14
+Nodes (26): decide_admission(), configure_platform(), configure_unit(), admitted_device(), advance(), atomic_write(), browser_request(), credential_path() (+18 more)
 
 ### Community 115 - "Matriz de páginas e experiência"
 Cohesion: 0.50
@@ -552,36 +546,40 @@ Cohesion: 0.12
 Nodes (13): JsonFormatter, SuppressRequestDetails, import_prod(), ProbeMutation, production_env(), test_csrf_applies_to_anonymous_cookie_mutations(), test_health_database_failure_is_not_success(), test_health_uses_postgresql_and_sends_browser_headers() (+5 more)
 
 ### Community 118 - "BLOQUEIOS_EXTERNOS.md"
-Cohesion: 0.21
-Nodes (6): Dependências de ambiente e do proprietário, Aceite do piloto assistido, Configuração por ambiente, Da versão local ao primeiro restaurante, Ordem da avaliação anterior, Ordem de execução do release
+Cohesion: 0.14
+Nodes (9): Atualização do self-service para o piloto, Auditoria técnica do MVP, Diagnóstico da operação existente, Dependências de ambiente e do proprietário, Aceite do piloto assistido, Configuração por ambiente, Da versão local ao primeiro restaurante, Ordem da avaliação anterior (+1 more)
 
 ### Community 119 - "access/views.py"
-Cohesion: 0.07
-Nodes (31): CreateInput, AccessInput, DeviceOutput, Meta, IdentifierInput, PointBatchInput, PointBatchOutput, PointInput (+23 more)
+Cohesion: 0.08
+Nodes (33): admission_data(), AccessInput, DeviceOutput, Meta, IdentifierInput, PointBatchOutput, PointInput, PointOutput (+25 more)
 
-### Community 120 - "change_settlement"
-Cohesion: 0.27
-Nodes (8): identity(), settle(), change_settlement(), ExternalReceiptInput, ReceiptReverseInput, SessionCommand, SessionReopenInput, race()
+### Community 120 - "ExternalReceipt"
+Cohesion: 0.11
+Nodes (21): ExternalReceipt, Meta, Method, change_settlement(), _change_settlement(), CommandResultQuery, ExternalReceiptInput, ExternalReceiptOutput (+13 more)
 
 ### Community 121 - "re"
 Cohesion: 0.21
 Nodes (3): Migration, number_existing_tables(), validate_traceability()
 
-### Community 124 - "video_metadata.py"
-Cohesion: 0.27
-Nodes (5): inspect_mp4(), visit(), inspect_video(), inspect_webm(), MediaReader
+### Community 122 - "AdminBilling.tsx"
+Cohesion: 0.14
+Nodes (16): subscriptionStatusPath, authorization, checks, notices, Billing, billingApi, Checkout, GoogleConfig (+8 more)
+
+### Community 124 - "production.py"
+Cohesion: 0.19
+Nodes (12): ProductionSector, Meta, SectorOutput, Meta, assigned_sectors(), ProductionItemOutput, Meta, SectorAssignmentOutput (+4 more)
 
 ### Community 126 - "Entrega do site TapServe V3"
-Cohesion: 0.12
-Nodes (12): Manifesto completo de assets V3, Direção e revisão, Prompts e produção de imagens — TapServe V3, O que o proprietário precisa confirmar antes do lançamento, Antes do lançamento, Demo e canais, Entrega do site TapServe V3, Imagens e arte original (+4 more)
+Cohesion: 0.25
+Nodes (8): Antes do lançamento, Demo e canais, Entrega do site TapServe V3, Imagens e arte original, Jurídico e comercial, Motion e interação, Páginas, Testes e execução local
 
 ### Community 127 - "catalog/views.py"
-Cohesion: 0.04
-Nodes (53): CatalogSchema, search_catalog(), AssociationIds, CategoryInput, Meta, CategoryOutput, Meta, GroupInput (+45 more)
+Cohesion: 0.05
+Nodes (46): PublicView, search_catalog(), AssociationIds, CategoryInput, Meta, CategoryOutput, Meta, GroupInput (+38 more)
 
 ### Community 128 - "billing/views.py"
-Cohesion: 0.10
-Nodes (33): onboarding_data(), configured(), checkout_available(), pix_offer_enabled(), plan_price(), reserve_attempt(), subscription_allows_access(), usage_for() (+25 more)
+Cohesion: 0.11
+Nodes (17): onboarding_data(), hosted_checkout(), usage_for(), BillingOwnerView, CancelView, checklist(), checkout_data(), CheckoutsView (+9 more)
 
 ### Community 130 - "test_local_environments.py"
 Cohesion: 0.11
@@ -592,12 +590,12 @@ Cohesion: 0.20
 Nodes (10): Arquivos e decisões, Backup, restauração e rollback, Implantação e recuperação do TapServe, Logs, monitoramento e limites, Manutenção e retenção DATA-002, Publicação de release e migrações, Storage e segredos, TLS, proxy e origem do cliente (+2 more)
 
 ### Community 132 - "ActivationDetailsInput"
-Cohesion: 0.22
-Nodes (8): ActivationDetailsInput, ActivationRegisterInput, ContactInput, EmailInput, LoginInput, RegisterInput, ActivationCompleteInput, CompleteInput
+Cohesion: 0.33
+Nodes (4): ActivationRegisterInput, EmailInput, LoginInput, RegisterInput
 
 ### Community 133 - "owner-redesign.test.mjs"
-Cohesion: 0.39
-Nodes (7): focusObscured(), keyboardGeometry(), watchMobileKeyboard(), clearGeometry(), schedule(), update(), hook
+Cohesion: 0.18
+Nodes (16): phoneDisplay(), phoneValue(), validPhone(), clearField(), fieldMessage(), planRequired, required, taxInvalid (+8 more)
 
 ### Community 134 - "QA técnico — 13/11/2026"
 Cohesion: 0.33
@@ -607,49 +605,57 @@ Nodes (6): Acessibilidade e performance, Navegador e inspeção visual: PENDENTE
 Cohesion: 0.21
 Nodes (10): auditInteractions(), auditPages(), evidence, headers, local, output, port, rpc() (+2 more)
 
-### Community 139 - "change_request"
-Cohesion: 0.24
-Nodes (4): change_request(), RequestCommand, StaffRequestCommand, claim()
+### Community 139 - "AuditEvent"
+Cohesion: 0.09
+Nodes (41): _decide_admission(), ServicePoint, Kind, Meta, configure_identifier(), reclaim_idle_devices(), AuditEvent, Meta (+33 more)
 
-### Community 141 - "RequestOutput"
-Cohesion: 0.29
-Nodes (5): PublicRequestsView, RequestOutput, Meta, RequestQuery, requests()
+### Community 140 - "product.tsx"
+Cohesion: 0.31
+Nodes (9): Validações e evidências, DesktopScreen(), journey, NfcPlaque(), OperationFlow(), Plaque(), screens, Showcase() (+1 more)
+
+### Community 141 - "Refinamento da landing page TapServe — 13/11/2026"
+Cohesion: 0.33
+Nodes (6): Alterações implementadas, Animações e microinterações, Arquivos e finalidade, Estado da entrega, Pendências reais e limites, Refinamento da landing page TapServe — 13/11/2026
 
 ### Community 142 - "customer-refinement.mjs"
-Cohesion: 0.13
-Nodes (14): batches, calls, id, itemId, itemWrites, orderItem, output, person (+6 more)
+Cohesion: 0.06
+Nodes (23): batches, calls, id, itemId, itemWrites, orderItem, output, person (+15 more)
 
-### Community 143 - "ref_react"
+### Community 143 - "ui-harness.tsx"
 Cohesion: 0.11
-Nodes (25): ActionNotice, ActionPopup(), ConfirmDialog(), Feedback(), Modal(), PendingChanges(), Call, CallAction() (+17 more)
+Nodes (11): ErrorBoundary, SuccessContext, ToastProvider(), reportRecoverableError(), root, context, DetachedPopover(), fixture (+3 more)
 
 ### Community 144 - "verify_environment.py"
-Cohesion: 0.26
-Nodes (6): validate_destination(), Command, client(), order(), expect(), post()
+Cohesion: 0.29
+Nodes (5): Command, client(), order(), expect(), post()
 
 ### Community 146 - "token"
-Cohesion: 0.20
-Nodes (11): attempt(), upload(), b64(), google(), provider(), number(), token(), rotated() (+3 more)
+Cohesion: 0.22
+Nodes (10): upload(), b64(), google(), provider(), number(), token(), rotated(), upload() (+2 more)
+
+### Community 149 - "Estado do TapServe para piloto"
+Cohesion: 0.40
+Nodes (5): Entregas desta execução, Escopo alterado nesta etapa, Estado do TapServe para piloto, Pendências para o restaurante, Registro da avaliação anterior por critério
 
 ## Knowledge Gaps
 - **19 isolated node(s):** `./tsconfig.json`, `Validated WEBP product image API`, `Staff-declared external receipt and reversal`, `Argon2 25.1.0 cryptography 50.0.2`, `Pytest Ruff Mypy pip-audit Bandit dependencies` (+14 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1191 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **48 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1192 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **44 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `Company` connect `test_saas_billing.py` to `access/services.py`, `billing/views.py`, `identity/platform.py`, `accounts.py`, `platform_points.py`, `demo.py`, `Conflict`, `Auditoria jurídica e de dados — TapServe`, `Product`, `populate`, `provisioning.py`, `test_commerce.py`, `webhooks.py`?**
-  _High betweenness centrality (0.302) - this node is a cross-community bridge._
+- **Why does `Company` connect `Conflict` to `billing/views.py`, `test_activation_codes.py`, `platform_points.py`, `accounts.py`, `Auditoria jurídica e de dados — TapServe`, `Product`, `demo.py`, `access/services.py`, `test_saas_billing.py`?**
+  _High betweenness centrality (0.300) - this node is a cross-community bridge._
 - **Are the 4 inferred relationships involving `post_with_csrf()` (e.g. with `scenario()` and `scenario()`) actually correct?**
   _`post_with_csrf()` has 4 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `./tsconfig.json`, `Validated WEBP product image API`, `Staff-declared external receipt and reversal` to the rest of the system?**
   _19 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `Checklist por cena (29 itens)` be split into smaller, more focused modules?**
   _Cohesion score 0.05714285714285714 - nodes in this community are weakly interconnected._
-- **Why does `Funcionalidades e alegações comerciais` connect `Auditoria jurídica e de dados — TapServe` to `test_saas_billing.py`?**
-  _High betweenness centrality (0.299) - this node is a cross-community bridge._
+- **Why does `Funcionalidades e alegações comerciais` connect `Auditoria jurídica e de dados — TapServe` to `Conflict`?**
+  _High betweenness centrality (0.294) - this node is a cross-community bridge._
 - **Are the 78 inferred relationships involving `AuditEvent` (e.g. with `_decide_admission()` and `NfcAuthorizeView`) actually correct?**
   _`AuditEvent` has 78 INFERRED edges - model-reasoned connections that need verification._
-- **Should `identity/platform.py` be split into smaller, more focused modules?**
-  _Cohesion score 0.09655172413793103 - nodes in this community are weakly interconnected._
+- **Should `post_with_csrf` be split into smaller, more focused modules?**
+  _Cohesion score 0.09615384615384616 - nodes in this community are weakly interconnected._
