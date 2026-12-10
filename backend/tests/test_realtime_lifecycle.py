@@ -15,7 +15,7 @@ from apps.orders.models import DomainEvent, RealtimeLease
 from apps.orders.production import publish
 from tests.test_access import customer
 from tests.test_identity import owner_client, post_with_csrf
-from tests.test_mfa import password_login
+from tests.test_mfa import abandoned_challenge
 from tests.test_orders import payload
 from tests.test_realtime import next_message, socket
 
@@ -81,9 +81,9 @@ def test_listener_failure_is_logged_closed_and_next_connection_resubscribes(
     assert RealtimeLease.objects.count() == 0
 
 
-def test_partial_mfa_session_cannot_open_staff_websocket(identity_data):
+def test_abandoned_mfa_session_cannot_open_staff_websocket(identity_data):
     partial = Client(enforce_csrf_checks=True)
-    assert password_login(partial, identity_data).json()["mfa_required"]
+    abandoned_challenge(partial, identity_data[1].user, "STAFF", staff=identity_data[1])
 
     async def scenario():
         connection = socket(partial, "/ws/v1/staff/")

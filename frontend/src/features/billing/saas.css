@@ -25,7 +25,7 @@
 .saas-progress { padding: var(--s-3) var(--s-4) var(--s-4); }
 .saas-progress-caption { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-3); margin: 0 0 var(--s-2); font-size: .85rem; }
 .saas-progress-caption span { color: var(--saas-muted); flex-shrink: 0; }
-.saas-progress ol { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--s-1); padding: 0; margin: 0; list-style: none; }
+.saas-progress ol { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--s-1); padding: 0; margin: 0; list-style: none; }
 .saas-progress li { min-width: 0; }
 @media (width < 900px) {
   .saas-progress li { height: 4px; border-radius: 4px; background: #d6d6d0; }
@@ -161,7 +161,14 @@
 .saas-method-description { display: grid; gap: var(--s-1); font-weight: 450; color: var(--saas-muted); }
 .saas-method-description strong { font-weight: 700; color: var(--saas-black); }
 .saas-contract-side > .saas-secondary { justify-self: stretch; }
-.saas-choice button { display: grid; text-align: start; justify-self: stretch; justify-content: start; }
+.saas-choice { margin-top: var(--s-6); }
+.saas-choice button {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; justify-self: stretch;
+  min-height: 4.5rem; gap: var(--s-3); text-align: start;
+}
+.saas-choice-label { display: grid; gap: var(--s-1); overflow-wrap: anywhere; }
+.saas-choice-label strong { font-size: 1rem; line-height: 1.3; }
+.saas-choice-label > span { color: var(--saas-muted); font-size: .8125rem; font-weight: 500; }
 .saas-admin { display: grid; gap: var(--s-4); }
 .saas-admin header { margin-block: var(--s-2); }
 .saas-admin header p { color: var(--saas-muted); margin: 0; font-size: .9rem; font-weight: 650; }
@@ -217,7 +224,7 @@
   .saas-brand-row img { width: 9rem; }
   .saas-progress { padding: 0; }
   .saas-progress-caption { display: none; }
-  .saas-progress ol { grid-template-columns: 1fr; gap: var(--s-3); }
+  .saas-progress ol { grid-auto-flow: row; grid-template-columns: 1fr; gap: var(--s-3); }
   .saas-progress li { display: flex; gap: var(--s-3); align-items: center; font-size: .875rem; color: var(--saas-muted); }
   .saas-progress li[aria-current] { color: var(--saas-black); font-weight: 700; }
   .saas-step-marker { display: grid; width: var(--s-8); height: var(--s-8); flex: none; place-items: center; background: #e8e8e3; border-radius: 50%; }

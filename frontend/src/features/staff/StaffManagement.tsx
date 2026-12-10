@@ -11,6 +11,7 @@ import SectorAssignments from './SectorAssignments';
 import { Editor, PageHeader, Pagination, StatusTag } from './StaffUI';
 import { EmptyState, ErrorState, SecretInput, LoadingSkeleton } from '../../components/Interface';
 const errorText = (error: unknown) => error instanceof Error ? error.message : 'Não foi possível concluir. Tente novamente.';
+const pinFormatError = 'O PIN deve ter de 6 a 12 dígitos.';
 
 const labels: Record<string, string> = {
   APPROVE_DEVICE_ACCESS: 'Autorizar dispositivos na mesa', CORRECT_RECEIPT: 'Corrigir declarações de recebimento externo',
@@ -33,6 +34,7 @@ export default function StaffManagement({ context }: { context: StaffContext }) 
   const [reload, setReload] = useState(0);
   useAutoRefresh(() => setReload(value => value + 1));
   const [error, setError] = useState('');
+  const [pinError, setPinError] = useState('');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [roleId, setRoleId] = useState('');
@@ -54,7 +56,7 @@ export default function StaffManagement({ context }: { context: StaffContext }) 
     void request(`/api/v1/admin/staff/?page=${pageNumber}&search=${encodeURIComponent(search)}${active ? `&active=${active}` : ''}`, 'GET', undefined, controller.signal).then(decodeStaffPage).then(data => { if (!controller.signal.aborted) { setPage(data); setError(''); } }).catch((cause: unknown) => { if (!controller.signal.aborted) { if (cause instanceof ApiError && cause.status === 404 && pageNumber > 1) setPageNumber(1); else setError(errorText(cause)); } });
     return () => controller.abort();
   }, [pageNumber, reload, search, active]);
-  function closeEditor() { setSelected(null); setRoleId(''); setGrants([]); setEditorOpen(false); }
+  function closeEditor() { setSelected(null); setRoleId(''); setGrants([]); setPinError(''); setEditorOpen(false); }
   function chooseRole(value: string) {
     setRoleId(value); setGrants(roles.find(role => role.id === value)?.permissions.filter(code => context.staff.permissions.includes(code)) ?? []);
   }
@@ -62,10 +64,15 @@ export default function StaffManagement({ context }: { context: StaffContext }) 
     event.preventDefault(); if (saving.current) return;
     saving.current = true;
     const form = event.currentTarget; const data = new FormData(form);
-    setBusy(true); setError(''); setMessage('');
+    setBusy(true); setError(''); setPinError(''); setMessage('');
     const body = update ? { name: data.get('name'), permissions: grants, reason: data.get('reason'), ...(data.get('pin') ? { pin: data.get('pin') } : {}) } : { idempotency_key: createKey.current, name: data.get('name'), login_code: data.get('login_code'), pin: data.get('pin'), role_id: roleId, permissions: grants };
-    try { decodeStaff(await request(update && selected ? `/api/v1/admin/staff/${selected.id}/` : '/api/v1/admin/staff/', update ? 'PATCH' : 'POST', body)); formSaveResult(form, true); form.reset(); setEditorOpen(false); setSelected(null); setRoleId(''); setGrants([]); setMessage(update ? 'Funcionário atualizado com sucesso.' : 'Funcionário cadastrado.'); setReload(value => value + 1); }
-    catch (cause: unknown) { formSaveResult(form, false); setError(errorText(cause)); }
+    try { decodeStaff(await request(update && selected ? `/api/v1/admin/staff/${selected.id}/` : '/api/v1/admin/staff/', update ? 'PATCH' : 'POST', body)); formSaveResult(form, true); form.reset(); closeEditor(); setMessage(update ? 'Funcionário atualizado com sucesso.' : 'Funcionário cadastrado.'); setReload(value => value + 1); }
+    catch (cause: unknown) {
+      formSaveResult(form, false);
+      const { pin, ...otherFields } = cause instanceof ApiError ? cause.fields : {};
+      setPinError(pin ?? '');
+      setError(pin ? Object.values(otherFields).join(' ') : errorText(cause));
+    }
     finally { saving.current = false; setBusy(false); }
   }
   return <section><PageHeader title="Funcionários da unidade" description="Acessos individuais, permissões e setores de trabalho." action={<button disabled={busy} onClick={() => { closeEditor(); setSectorStaff(null); setEditorOpen(true); }}>Cadastrar funcionário</button>} />
@@ -78,7 +85,15 @@ export default function StaffManagement({ context }: { context: StaffContext }) 
     <form className="staff-form-grid" key={selected?.id ?? 'new'} onChange={() => { if (!saving.current) createKey.current = randomUUID(); }} onSubmit={event => { void save(event, selected !== null); }} aria-busy={busy}>
       <label>Nome<input disabled={busy} name="name" required maxLength={100} defaultValue={selected?.name ?? ''} /></label>
       {!selected && <><label>Código individual<input disabled={busy} name="login_code" required pattern="[A-Za-z0-9_\-]{1,32}" maxLength={32} autoComplete="off" /></label><label>Perfil<select disabled={busy || roles.length === 0} required name="role_id" value={roleId} onChange={event => chooseRole(event.target.value)}><option value="">Selecione</option>{roles.map(role => <option key={role.id} value={role.id}>{labels[role.name] ?? role.name}</option>)}</select></label></>}
-      <div><label htmlFor="staff-new-pin">{selected ? 'Novo PIN (deixe vazio para manter)' : 'PIN individual'}</label><SecretInput id="staff-new-pin" label="PIN" disabled={busy} name="pin" required={!selected} pattern="[0-9]{6,12}" minLength={6} maxLength={12} inputMode="numeric" autoComplete="new-password" /></div>
+      <div>
+        <label htmlFor="staff-new-pin">{selected ? 'Novo PIN (deixe vazio para manter)' : 'PIN individual'}</label>
+        <SecretInput id="staff-new-pin" label="PIN" disabled={busy} name="pin" required={!selected}
+          pattern="[0-9]{6,12}" inputMode="numeric" autoComplete="new-password"
+          aria-invalid={!!pinError} aria-describedby="staff-new-pin-hint"
+          onInvalid={event => { event.currentTarget.setCustomValidity(pinFormatError); setPinError(pinFormatError); }}
+          onChange={event => { event.currentTarget.setCustomValidity(''); setPinError(''); }} />
+        <small id="staff-new-pin-hint" className="staff-pin-feedback" data-invalid={!!pinError} aria-live="polite">{pinError || 'PIN de 6 a 12 dígitos'}</small>
+      </div>
       <fieldset disabled={busy}><legend>Permissões efetivas · {grants.length} selecionadas</legend><div className="staff-permissions">{context.staff.permissions.map(code => <label className="check" key={code}><input type="checkbox" name="permissions" value={code} checked={grants.includes(code)} onChange={event => setGrants(values => event.target.checked ? [...values, code] : values.filter(value => value !== code))} />{labels[code] ?? code}</label>)}</div></fieldset>
       {selected && <><label>Motivo da alteração<input disabled={busy} name="reason" maxLength={300} /></label></>}
       <div className="actions"><button disabled={busy || (!selected && !roleId)} type="submit">{busy ? 'Salvando…' : selected ? 'Salvar alterações' : 'Cadastrar funcionário'}</button><button className="secondary" type="button" disabled={busy} onClick={requestEditorClose}>Cancelar</button></div>

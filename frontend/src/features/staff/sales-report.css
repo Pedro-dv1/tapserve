@@ -1,0 +1,54 @@
+.sales-report { container: sales-report / inline-size; }
+.sales-report-filters {
+  display: grid; grid-template-columns: minmax(0, 17rem) auto; justify-content: start;
+  align-items: end; gap: 12px; margin-block: 0 24px; padding: 14px 16px;
+}
+.sales-report-filters[data-custom="true"] { grid-template-columns: repeat(3, minmax(0, 1fr)) auto; justify-content: stretch; }
+.sales-report-filters label { display: grid; gap: 6px; min-width: 0; margin: 0; font-size: .8125rem; font-weight: 650; }
+.sales-report-filters :is(select, input, button) { min-height: 48px; min-width: 0; margin: 0; }
+.sales-report-filters :is(select, input) { width: 100%; }
+.sales-report-results, .sales-report-breakdowns { display: grid; gap: 16px; }
+.sales-report-summary { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin-bottom: 12px; }
+.sales-report-summary h2, .sales-report-panel h2 { margin: 0; font-size: 1.0625rem; line-height: 1.35; }
+.sales-report-summary p, .sales-report-panel > p { margin: 0; color: var(--muted); font-size: .875rem; }
+.sales-report-summary time { white-space: nowrap; }
+.sales-report-totals, .sales-report-activity { display: grid; margin: 0; font-variant-numeric: tabular-nums; }
+.sales-report-totals { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.sales-report-totals > div, .sales-report-activity {
+  padding: 16px; border: 1px solid var(--management-line); border-radius: var(--management-radius); background: #fff;
+}
+.sales-report-totals > :first-child { background: var(--warm-surface); border-color: #e7cf9f; }
+.sales-report-totals dt, .sales-report-activity dt { color: var(--muted); font-size: .8125rem; font-weight: 600; }
+.sales-report-totals dd, .sales-report-activity dd { margin: 4px 0 0; color: var(--text); font-weight: 720; overflow-wrap: anywhere; }
+.sales-report-totals dd { font-size: clamp(1.25rem, 3cqi, 1.8rem); line-height: 1.2; }
+.sales-report-activity { grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr)); gap: 12px 16px; margin-top: 12px; }
+.sales-report-activity > div { min-width: 0; }
+.sales-report-analysis { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; gap: 16px; }
+.sales-report-panel > h2 + p { margin-top: 4px; }
+.sales-report-panel .sales-report-empty { margin-top: 12px; }
+.sales-report-table { overflow-x: auto; margin-top: 12px; }
+.sales-report-table table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.sales-report-table :is(th, td) { padding: 10px 8px; text-align: end; }
+.sales-report-table tr > :first-child { text-align: start; overflow-wrap: anywhere; }
+.sales-report-table thead { background: var(--surface); color: var(--muted); font-size: .75rem; }
+.sales-report-table tbody th { font-weight: 600; }
+.sales-report-table td { white-space: nowrap; }
+.sales-report-table tbody tr + tr { border-top: 1px solid var(--management-line); }
+.sales-report-bars { display: grid; gap: 12px; padding: 0; margin: 14px 0 0; list-style: none; }
+.sales-report-bars li > :first-child { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: baseline; overflow-wrap: anywhere; }
+.sales-report-bars strong { font-size: .875rem; font-variant-numeric: tabular-nums; }
+.sales-report-track { height: 6px; margin-top: 5px; border-radius: 999px; background: #eeeae2; }
+.sales-report-track span { display: block; height: 100%; border-radius: inherit; background: #b47a12; }
+.sales-report-track span[data-negative="true"] { background: var(--danger); }
+
+@container sales-report (max-width: 43rem) {
+  .sales-report-analysis { grid-template-columns: minmax(0, 1fr); }
+  .sales-report-filters[data-custom="true"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sales-report-filters[data-custom="true"] > :first-child,
+  .sales-report-filters[data-custom="true"] > button { grid-column: 1 / -1; }
+}
+@container sales-report (max-width: 27rem) {
+  .sales-report-totals, .sales-report-filters, .sales-report-filters[data-custom="true"] { grid-template-columns: minmax(0, 1fr); justify-content: stretch; }
+  .sales-report-totals { gap: 8px; }
+  .sales-report-table :is(th, td) { padding-inline: 6px; }
+}

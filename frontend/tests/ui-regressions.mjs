@@ -25,7 +25,6 @@ await context.route('**/api/**', async route => {
   const request = route.request(), pathname = new URL(request.url()).pathname;
   const json = (value, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(value) });
   if (pathname === '/api/v1/csrf/') return json({ csrf_token: 'synthetic-test-only' });
-  if (pathname.endsWith('/mfa/')) return json({ enabled: true, recovery_codes_remaining: 4 });
   if (pathname.endsWith('/unit-logo/')) return json({ logo_url: null, max_bytes: 100000 });
   if (pathname.endsWith('/order-policy/')) {
     if (request.method() === 'GET') return json(concurrentPolicy);
@@ -80,17 +79,15 @@ try {
   assert(visibleSearch && accessibleSearch.includes(visibleSearch), `SQA-BUG-008 visible label ${visibleSearch} absent from accessible name ${accessibleSearch}`);
   console.log('PASS SQA-BUG-008: SearchCombobox accessible name includes its visible label');
   await open('account');
-  for (const close of ['Escape', 'button']) {
-    const profile = page.getByRole('button', { name: /^Perfil de / });
-    await profile.click(); await page.getByRole('button', { name: 'Segurança da conta', exact: true }).click();
-    const dialog = page.getByRole('dialog'); await dialog.getByText(/Verificação em duas etapas ativa/).waitFor();
-    for (const key of ['Tab', 'Shift+Tab']) { await page.keyboard.press(key); assert(await dialog.evaluate(node => node.contains(document.activeElement))); }
-    if (close === 'Escape') await page.keyboard.press('Escape'); else await dialog.getByRole('button', { name: 'Fechar', exact: true }).click();
-    await dialog.waitFor({ state: 'hidden' }); assert(await focused(profile));
-    await page.keyboard.press('Tab'); assert(await focused(page.getByRole('button', { name: 'Próximo controle', exact: true })));
-    await page.keyboard.press('Shift+Tab'); assert(await focused(profile));
-  }
-  console.log('PASS SQA-BUG-001: account focus, Tab, Shift+Tab, Escape and close button');
+  const profile = page.getByRole('button', { name: /^Perfil de / });
+  await profile.click();
+  await page.getByRole('button', { name: 'Sair', exact: true }).waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Segurança da conta', exact: true }).count(), 0);
+  await page.keyboard.press('Escape');
+  assert(await focused(profile));
+  await page.keyboard.press('Tab');
+  assert(await focused(page.getByRole('button', { name: 'Próximo controle', exact: true })));
+  console.log('PASS: account menu keeps logout and keyboard navigation');
   await open('detached'); await page.getByRole('button', { name: 'Perfil removível' }).click(); await page.getByRole('button', { name: 'Abrir', exact: true }).click();
   await page.getByRole('dialog').waitFor(); await page.keyboard.press('Escape');
   await page.getByRole('dialog').waitFor({ state: 'hidden' }); assert(await focused(page.getByRole('button', { name: 'Perfil removível' })));

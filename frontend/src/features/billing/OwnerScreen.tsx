@@ -3,11 +3,10 @@ import type { FormEvent } from 'react';
 import { subscriptionStatusPath } from '../../app/routes';
 import { ApiError, decodeContext } from '../../lib/api';
 import { ErrorState, Icon, LoadingSkeleton } from '../../components/Interface';
-import MfaChallenge, { decodeChallenge } from '../staff/MfaChallenge';
-import type { Challenge } from '../staff/MfaChallenge';
 import { read, write } from './api';
 import type { Billing, GoogleConfig } from './api';
-import { Field, OwnerFrame, PrimaryAction, SelectField, Terms } from './OwnerForm';
+import { Field, OwnerFrame, OwnerUnitChoice, PrimaryAction, SelectField, Terms } from './OwnerForm';
+import type { OwnerMembership } from './OwnerForm';
 import { phoneDisplay, phoneValue } from './format';
 import Contract from './OwnerContract';
 import GoogleButton from './GoogleButton';
@@ -16,7 +15,6 @@ import { fieldMessage, focusField } from './validation';
 import './saas.css';
 
 export const states = 'AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PE PI PR RJ RN RS RO RR SC SP SE TO'.split(' ');
-type Membership = { id: string; company: string; unit: string };
 type GoogleProfile = { email: string; name: string };
 type OwnerContact = { owner_name: string; phone: string };
 const googleMessages: Record<string, string> = {
@@ -49,8 +47,7 @@ export default function OwnerScreen() {
   const [error, setError] = useState('');
   const [fields, setFields] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState('');
-  const [challenge, setChallenge] = useState<Challenge | null>(null);
-  const [contexts, setContexts] = useState<Membership[]>([]);
+  const [contexts, setContexts] = useState<OwnerMembership[]>([]);
   const [mode, setMode] = useState('TABLE');
   const [tables, setTables] = useState('');
   const [ownerContact, setOwnerContact] = useState<OwnerContact | null>(null);
@@ -67,8 +64,7 @@ export default function OwnerScreen() {
   const commercialPath = path === '/contratar' || path === subscriptionStatusPath || path === '/onboarding';
 
   const finishLogin = useCallback(async () => {
-    setChallenge(null);
-    const list = await read<Membership[]>('/auth/contexts/');
+    const list = await read<OwnerMembership[]>('/auth/contexts/');
     if (list.length > 1) setContexts(list);
     else await destination();
   }, []);
@@ -85,12 +81,8 @@ export default function OwnerScreen() {
       window.location.assign('/onboarding');
       return;
     }
-    const next = decodeChallenge(value);
-    if (next) setChallenge(next);
-    else {
-      decodeContext(value);
-      await finishLogin();
-    }
+    decodeContext(value);
+    await finishLogin();
   }, [finishLogin]);
 
   useEffect(() => {
@@ -240,16 +232,9 @@ export default function OwnerScreen() {
   const step = path === '/onboarding' ? 1 : path === '/cadastro' && activationCode === false ? 0 : undefined;
   const feedback = <>{error && <ErrorState message={error} />}{notice && <p role="status" className="saas-notice">{notice}</p>}</>;
   if (googleResolving) return <OwnerFrame step={step}><h1>Validando o acesso</h1><LoadingSkeleton variant="staff" /></OwnerFrame>;
-  if (challenge) return <OwnerFrame step={step}>{feedback}<MfaChallenge challenge={challenge} realm="staff" authenticated={() => { void action('mfa', finishLogin); }} cancel={() => {
-    setChallenge(null);
-    if (path === '/onboarding') window.location.replace('/login');
-  }} /></OwnerFrame>;
-  if (contexts.length > 1) return <OwnerFrame step={1}>
-    <h1>Escolha a unidade</h1><p>Selecione o estabelecimento que você vai administrar agora.</p>{feedback}
-    <div className="saas-choice">{contexts.map(context => <button key={context.id} className="saas-secondary" type="button" disabled={busy} onClick={() => {
-      void action('context', async () => { await write('/auth/contexts/', { id: context.id }); await destination(); });
-    }}><strong>{context.company}</strong><span>{context.unit}</span></button>)}</div>
-  </OwnerFrame>;
+  if (contexts.length > 1) return <OwnerUnitChoice memberships={contexts} busy={busy} select={id => {
+    void action('context', async () => { await write('/auth/contexts/', { id }); await destination(); });
+  }}>{feedback}</OwnerUnitChoice>;
 
   const showActivationDetails = Boolean(activationCode && (registerDetails || googleProfile));
   const companyFields = <>

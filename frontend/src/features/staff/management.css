@@ -12,6 +12,11 @@
 .management-current { min-width: 0; flex: 1; display: grid; gap: 2px; overflow-wrap: anywhere; }
 .management-current strong { font-size: .9375rem; }
 .management-current span { font-size: .8125rem; }
+.staff-topbar.admin-topbar { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px 24px; padding-block: 12px; }
+.admin-topbar .management-current { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
+.admin-topbar .management-login-codes { grid-column: 2; display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.admin-topbar .management-login-codes b { color: var(--text); font-weight: 650; }
+.admin-topbar .staff-account { grid-column: 3; }
 .management-mobile-nav { display: none; }
 .management-account, .management-mobile-nav { position: relative; }
 .management-account summary, .management-mobile-nav summary {
@@ -133,6 +138,15 @@
   .management-mobile-nav .staff-navigation { width: min(280px, calc(100vw - 32px)); max-height: 72dvh; overflow: auto; }
   .management-mobile-nav[open] > summary .ui-icon { transform: rotate(90deg); }
   .management-current span { font-size: .75rem; }
+  .staff-topbar.admin-topbar { grid-template-columns: minmax(0, 1fr) auto; }
+  .admin-topbar .management-mobile-nav { grid-column: 2; grid-row: 1; }
+  .admin-topbar .management-mobile-nav > summary { width: 44px; justify-content: center; padding: 0; }
+  .admin-topbar .management-mobile-nav .staff-navigation { inset-inline-end: 0; }
+  .admin-topbar .management-mobile-nav[open] > summary .ui-icon { transform: none; }
+  .admin-topbar .admin-mobile-logout { width: 100%; justify-content: flex-start; margin-top: 8px; }
+  .admin-topbar .management-current { grid-column: 1; grid-row: 1; }
+  .admin-topbar > .staff-account, .admin-topbar .staff-account .staff-profile-popover { display: none; }
+  .admin-topbar .management-login-codes { grid-column: 1 / -1; grid-row: 2; font-size: .75rem; }
   .management-shell .management-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .management-list > li, .management-items > li { gap: 8px 12px; }
   .management-list > li > button { grid-column: 1 / -1; justify-self: start; }

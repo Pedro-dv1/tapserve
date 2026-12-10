@@ -23,6 +23,8 @@ const hooks = registerHooks({
 const { staffPages, staffHome, staffPath } = await import('../src/features/staff/navigation.ts');
 const { default: AdminLayout } = await import('../src/features/staff/AdminLayout.tsx');
 const { default: AttendantLayout } = await import('../src/features/staff/AttendantLayout.tsx');
+const { OwnerFrame, OwnerUnitChoice } = await import('../src/features/billing/OwnerForm.tsx');
+const { SalesReportResults } = await import('../src/features/staff/SalesReport.tsx');
 const { statusNames } = await import('../src/features/customer/orderStatus.ts');
 const { FulfillmentBadge, FulfillmentSelector } = await import('../src/components/Fulfillment.tsx');
 const { decodeWorkItems, elapsedMinutes } = await import('../src/features/staff/workItems.ts');
@@ -232,7 +234,7 @@ test('activation code mode removes billing navigation and keeps restaurant opera
 test('management has its complete independent shell; attendant has exactly its four destinations', () => {
  const permissions = ['VIEW_OPERATION', 'VIEW_ALL_TABLES', 'UPDATE_PRODUCTION_STATUS', 'ASSIGN_SERVICE_REQUEST', 'MANAGE_MENU', 'MANAGE_STAFF', 'MANAGE_SETTINGS', 'MANAGE_SERVICE_POINTS'];
  for (const role of ['OWNER', 'ADMIN', 'MANAGER']) {
-  const admin = { auth_strength: 'password', unit_name: 'Centro', company_name: 'Restaurante', staff: { role, name: 'Ana', permissions } };
+  const admin = { auth_strength: 'password', unit_name: 'Centro', unit_slug: 'centro', company_name: 'Restaurante', company_slug: 'restaurante-qa', staff: { role, name: 'Ana', permissions } };
   const pages = staffPages(admin);
   assert.equal(pages.length, role === 'OWNER' ? 10 : 8);
   assert.equal(pages.some(page => page.href === '/admin/faturamento'), false);
@@ -240,6 +242,10 @@ test('management has its complete independent shell; attendant has exactly its f
   assert.equal(staffPath(admin, '/staff/production'), '/admin/production');
   const html = renderToStaticMarkup(React.createElement(AdminLayout, { context: admin, pages, current: pages[0], busy: false, leave() {} }));
   for (const page of pages) assert.ok(html.includes(`href="${page.href}"`), page.href);
+  assert.match(html, /restaurante-qa<\/b> · Empresa/);
+  assert.match(html, /centro<\/b> · Unidade/);
+  assert.match(html, /<summary aria-label="Menu"><svg[^>]+aria-hidden="true"/);
+  assert.match(html, /<button type="button" class="secondary admin-mobile-logout">Sair<\/button><\/nav><\/details>/);
   assert.equal(html.includes('/staff/more'), false);
   assert.equal((html.match(/id="staff-profile-popover"/g) ?? []).length, 1);
  }
@@ -252,6 +258,35 @@ test('management has its complete independent shell; attendant has exactly its f
  const labels = Object.values(statusNames);
  assert.equal(new Set(labels).size, labels.length);
  assert.equal(statusNames.ACCEPTED, 'Aceito'); assert.equal(statusNames.DELIVERING, 'Em entrega');
+});
+
+test('choosing an existing unit ends at the establishment step', () => {
+ const memberships = [{ id: 'centro', company: 'TapServe Demo', unit: 'Centro' }, { id: 'shopping', company: 'TapServe Demo', unit: 'Shopping' }];
+ const html = renderToStaticMarkup(React.createElement(OwnerUnitChoice, { memberships, busy: false, select() {} }));
+ assert.match(html, /Etapa 2 de 2/);
+ assert.doesNotMatch(html, /Plano|Pagamento|Confirmação/);
+ assert.equal((html.match(/class="saas-secondary"/g) ?? []).length, 2);
+ assert.match(html, /<strong>Centro<\/strong><span>TapServe Demo<\/span>/);
+ const checkout = renderToStaticMarkup(React.createElement(OwnerFrame, { step: 2 }));
+ assert.match(checkout, /Etapa 3 de 5[\s\S]*Plano[\s\S]*Pagamento[\s\S]*Confirmação/);
+});
+
+test('sales results use a ranked product table and preserve signed receipts and balances', () => {
+ const report = {
+  unit: 'Centro', start: '2026-12-01', end: '2026-12-10', sales: '120.00', received: '80.00', consumption: '150.00',
+  closed: 2, orders: 5, average: '60.00', canceled: 1, pending: '-10.00',
+  products: [{ name: 'X-Burger', product_id: 'burger', quantity: 5, total: '120.00' }],
+  categories: [{ name: 'Lanches', total: '120.00' }],
+  methods: [{ name: 'Dinheiro', total: '-20.00' }, { name: 'Pix externo', total: '100.00' }],
+ };
+ const html = renderToStaticMarkup(React.createElement(SalesReportResults, { report }));
+ assert.match(html, /01\/12\/2026[\s\S]*10\/12\/2026/);
+ assert.match(html, /<th scope="col">Quantidade<\/th>[\s\S]*<th scope="row">X-Burger<\/th><td>5<\/td>/);
+ assert.match(html, /Saldo das contas abertas<\/dt><dd>−R\$\s10,00<\/dd>/);
+ assert.match(html, /Pix externo[\s\S]*Dinheiro<\/span><strong>−R\$\s20,00/);
+ const empty = renderToStaticMarkup(React.createElement(SalesReportResults, { report: { ...report, products: [], categories: [], methods: [] } }));
+ assert.match(empty, /Nenhum produto em contas fechadas no período/);
+ assert.equal((empty.match(/Sem registros no período/g) ?? []).length, 2);
 });
 const created = '2026-10-08T12:00:00Z';
 const row = { id: 'item', product_id: 'product', sector_id: 'sector', session_id: 'session', point_names: ['Mesa 07'], snapshot: { name: 'X-Burger', sector_name: 'Cozinha', options: [{ id: 'option', name: 'Cheddar extra' }] }, status: 'NEW', quantity: 2, version: 1, notes: 'Sem cebola\nAlergia: amendoim', created_at: created, line_total: '69.80', participant_name: 'Maria', delivered_by_id: null, editable_until: created, can_customer_change: false };

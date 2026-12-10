@@ -29,7 +29,7 @@ from apps.commerce.models import PhysicalOrder, UnitActivation
 from apps.identity.models import PlatformAuditEvent, PlatformOperator
 from apps.orders.models import OrderItem, ServiceSession
 from apps.organizations.models import Company
-from tests.test_identity import complete_mfa, owner_client, pin_client
+from tests.test_identity import owner_client, pin_client
 from tests.test_saas_billing import API, post
 from tests.test_settlement import command, receipt
 
@@ -52,7 +52,6 @@ def operator(role="ADMIN"):
     client = Client(enforce_csrf_checks=True)
     login = post(client, "/platform/login/", {"username": user.username, "password": password})
     assert login.status_code == 200
-    complete_mfa(client, login, realm="platform")
     return client
 
 
@@ -184,8 +183,7 @@ def test_owner_operates_without_billing_or_delivery(settings):
     payload = registration(item["code"])
     response = post(admin, REGISTER, payload)
     assert response.status_code == 201, response.content
-    assert response.json()["mfa_required"] is True
-    complete_mfa(admin, response)
+    assert response.json()["staff"]["role"] == "OWNER"
     owner = OwnerRegistration.objects.get(email=payload["email"])
     code = ActivationCode.objects.get(pk=item["id"])
     assert code.company_id == owner.company_id and code.used_by_id == owner.user_id
@@ -198,7 +196,7 @@ def test_owner_operates_without_billing_or_delivery(settings):
     assert admin.get(API + "/staff/me/").json()["operation_access"] is True
     assert post(admin, "/staff/logout/", {}).status_code == 204
     credentials = {"email": owner.email, "password": payload["password"]}
-    complete_mfa(admin, post(admin, "/auth/login/", credentials))
+    assert post(admin, "/auth/login/", credentials).json()["staff"]["role"] == "OWNER"
     send_account_email(AccountEmail.objects.get(owner=owner, kind="verify").pk)
     verification = urlsplit(mail.outbox[-1].body.splitlines()[2]).fragment.removeprefix("token=")
     assert post(admin, "/auth/verify-email/", {"token": verification}).status_code == 204

@@ -9,9 +9,6 @@ import { Icon, EmptyState, LoadingSkeleton, SecretInput } from '../../components
 import '../../design-system/staff.css';
 import '../../design-system/customer.css';
 import '../../design-system/login.css';
-import MfaChallenge, { decodeChallenge } from './MfaChallenge';
-import type { Challenge } from './MfaChallenge';
-import MfaSettings from './MfaSettings';
 import PlatformBilling from '../billing/PlatformBilling';
 import PlatformCommerce from '../billing/PlatformCommerce';
 import PlatformActivationCodes from './PlatformActivationCodes';
@@ -56,8 +53,6 @@ export default function PlatformScreen() {
   const [creating, setCreating] = useState<'company' | 'unit' | null>(null);
   const [chosenCompany, setChosenCompany] = useState<Entry | null>(null);
   const [reload, setReload] = useState(0);
-  const [challenge, setChallenge] = useState<Challenge | null>(null);
-  const [security, setSecurity] = useState(false);
   const creationError = useRef<HTMLParagraphElement>(null);
   const mobileMenu = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
@@ -105,7 +100,7 @@ export default function PlatformScreen() {
   async function login(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); if (busy) return;
     const form = event.currentTarget; const data = new FormData(form); setBusy(true); setError('');
-    try { const value = await request('/api/v1/platform/login/', 'POST', { username: data.get('username'), password: data.get('password') }); form.reset(); const pending = decodeChallenge(value); if (pending) setChallenge(pending); else window.location.reload(); }
+    try { await request('/api/v1/platform/login/', 'POST', { username: data.get('username'), password: data.get('password') }); form.reset(); window.location.reload(); }
     catch (cause: unknown) { fail(cause); }
     finally { setBusy(false); }
   }
@@ -122,9 +117,9 @@ export default function PlatformScreen() {
     catch (cause: unknown) { fail(cause); }
     finally { setBusy(false); }
   }
-  if (loading || !authenticated) return <main className="staff-login"><img className="login-logo" src="/brand/TapServe_logo_wordmark.svg" alt="TapServe" /><h1>Administração da plataforma</h1><p className="login-subtitle">Acesso individual à gestão de empresas e unidades.</p>{error && <p className="error" role="alert">{error}</p>}{loading ? <LoadingSkeleton variant="staff" /> : challenge ? <MfaChallenge challenge={challenge} realm="platform" authenticated={() => { window.location.reload(); }} cancel={() => setChallenge(null)} /> : <form onSubmit={event => { void login(event); }} aria-busy={busy}><label>Usuário<input name="username" required maxLength={150} autoComplete="username" disabled={busy} /></label><div><label htmlFor="platform-password">Senha</label><SecretInput label="senha" id="platform-password" name="password" required maxLength={256} autoComplete="current-password" disabled={busy} /></div><button className="ui-button ui-primary login-submit" disabled={busy} type="submit">{busy ? 'Entrando…' : 'Entrar na plataforma'}</button></form>}<p><a href="/staff/login">Acesso da equipe</a></p></main>;
+  if (loading || !authenticated) return <main className="staff-login"><img className="login-logo" src="/brand/TapServe_logo_wordmark.svg" alt="TapServe" /><h1>Administração da plataforma</h1><p className="login-subtitle">Acesso individual à gestão de empresas e unidades.</p>{error && <p className="error" role="alert">{error}</p>}{loading ? <LoadingSkeleton variant="staff" /> : <form onSubmit={event => { void login(event); }} aria-busy={busy}><label>Usuário<input name="username" required maxLength={150} autoComplete="username" disabled={busy} /></label><div><label htmlFor="platform-password">Senha</label><SecretInput label="senha" id="platform-password" name="password" required maxLength={256} autoComplete="current-password" disabled={busy} /></div><button className="ui-button ui-primary login-submit" disabled={busy} type="submit">{busy ? 'Entrando…' : 'Entrar na plataforma'}</button></form>}<p><a href="/staff/login">Acesso da equipe</a></p></main>;
   if (!role) return null;
-  if (role !== 'ADMIN') return <main className="staff-main"><PageHeader title="TapServe" description="Acesso da plataforma" /><div className="saas-actions"><button className="secondary" onClick={() => setSecurity(true)}>Segurança da conta</button><button className="secondary" onClick={() => { void leave(); }}>Sair da plataforma</button></div>{security && <MfaSettings realm="platform" close={() => setSecurity(false)} />}{activationCode ? <p>As ferramentas comerciais estão pausadas nesta modalidade.</p> : <PlatformCommerce role={role} />}</main>;
+  if (role !== 'ADMIN') return <main className="staff-main"><PageHeader title="TapServe" description="Acesso da plataforma" /><div className="saas-actions"><button className="secondary" onClick={() => { void leave(); }}>Sair da plataforma</button></div>{activationCode ? <p>As ferramentas comerciais estão pausadas nesta modalidade.</p> : <PlatformCommerce role={role} />}</main>;
   const pointsOpen = view === 'platform-points' && activationCode && pointUnit?.company_id;
   const directoryView = view === 'units' || pointsOpen ? 'units' : 'companies';
   const invitationsOpen = activationCode && view === 'activation-codes';
@@ -157,7 +152,7 @@ export default function PlatformScreen() {
         <div className="management-current"><strong>Platform</strong></div>
         <details className="management-account">
           <summary><Icon name="user" size={18} />Minha conta</summary>
-          <div><button type="button" className="secondary" disabled={busy} onClick={() => setSecurity(true)}>Segurança da conta</button>
+          <div>
             <a className="management-link" href="/staff/login">Acesso da equipe</a>
             <button type="button" className="secondary" disabled={busy} onClick={() => { void leave(); }}>Sair da plataforma</button></div>
         </details>
@@ -176,7 +171,6 @@ export default function PlatformScreen() {
         </button>} />}
       {error && !creating && <p className="error" role="alert">{error}</p>}
       <Toast message={message} clear={setMessage} />
-      {security && <MfaSettings realm="platform" close={() => setSecurity(false)} />}
       {invitationsOpen && <PlatformActivationCodes />}
       {directoryOpen && (pointsOpen
         ? <PlatformPointManagement key={pointUnit.id} companyId={pointsOpen} unitId={pointUnit.id} />

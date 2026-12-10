@@ -6,7 +6,7 @@
 - [ ] Conferir a notinha do expediente e a reimpressão no histórico em papel de 58 mm, 80 mm ou no formato utilizado pelo restaurante. Conferir totais após pagamentos parciais e manter o documento fiscal no processo homologado do restaurante.
 - [ ] Em **Relatórios**, consultar a unidade selecionada e comparar contas fechadas, consumo, recebimentos, cancelamentos e saldo aberto usando períodos conhecidos. Validar fuso horário da unidade e negativa de acesso para perfis operacionais sem permissão.
 - [ ] Identificar commit e artefatos, manter versão anterior acessível e registrar migrations pendentes.
-- [ ] CI verde com build e E2E. Exercitar login, MFA, permissões e isolamento com duas empresas e duas unidades.
+- [ ] CI verde com build e E2E. Exercitar login, logout, permissões e isolamento com duas empresas e duas unidades.
 - [ ] Em staging, abrir uma mesa em dois navegadores, admitir dispositivos, enviar pedidos simultâneos e confirmar uma ocupação e um lote por chave. Acompanhar cozinha, entrega, chamado, fechamento, revogação e reutilização da mesa.
 - [ ] Confirmar WSS em processos distintos para cliente, atendente e cozinha. Interromper conexão, reconectar, conferir estado, ausência de duplicidade e revogação de sessão.
 - [ ] Gravar e ler o NDEF real em dispositivos usados no restaurante. Verificar tag sem vínculo, vínculo autorizado, revogação, substituição e unidade inativa.

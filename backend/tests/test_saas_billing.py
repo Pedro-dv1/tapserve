@@ -30,7 +30,6 @@ from apps.billing.models import (
 )
 from apps.billing.reconcile import billing_today, persist_payment, reconcile_subscription
 from apps.billing.webhooks import process_event
-from apps.identity.mfa import token_cipher, totp
 from apps.identity.models import MfaChallenge, MfaCredential
 
 API = "/api/v1"
@@ -103,7 +102,6 @@ def provider_row(sub, *, external_id="pay_billing", status="CONFIRMED", due=None
 
 
 def verified_owner(client, owner):
-    credential = MfaCredential.objects.create(user=owner.user, confirmed_at=timezone.now())
     client.force_login(owner.user)
     session = client.session
     session.update(
@@ -111,7 +109,6 @@ def verified_owner(client, owner):
             "tapserve_staff_id": str(owner.id),
             "tapserve_credential_version": owner.credential_version,
             "tapserve_auth_strength": "password",
-            "tapserve_mfa_version": credential.version,
             "tapserve_issued_at": int(time.time()),
             "tapserve_seen_at": int(time.time()),
         }
@@ -193,23 +190,16 @@ def test_owner_registration_verification_recovery_provision_and_existing_mfa():
     prepared = list(ServicePoint.objects.filter(unit__company=owner.company).order_by("number"))
     assert [point.label for point in prepared] == ["Mesa 01", "Mesa 02", "Balcão"]
     assert all(not point.access_enabled and len(point.token_digest) == 64 for point in prepared)
-    factor = MfaCredential.objects.create(user=owner.user)
+    factor = MfaCredential.objects.create(user=owner.user, confirmed_at=timezone.now())
     result = post(stranger, "/auth/login/", credentials)
     assert result.status_code == 200
     assert result.json()["staff"]["id"] == str(owner.user.staff_assignments.get().pk)
     assert result.json()["financial_access"] is False
     assert stranger.get(API + "/staff/operation/").status_code == 403
-    secret = secrets.token_bytes(20)
-    factor.confirmed_at = timezone.now()
-    factor.secret_ciphertext = token_cipher().encrypt(secret)
-    factor.save(update_fields=["confirmed_at", "secret_ciphertext"])
-    assert client.get(API + "/staff/me/").status_code == 401
     result = post(client, "/auth/login/", credentials)
-    assert result.json()["mfa_required"] and not result.json()["enrollment_required"]
-    assert client.get(API + "/billing/subscription/").status_code == 401
-    code = totp(secret).generate(int(time.time())).decode()
-    result = post(client, "/staff/mfa/challenge/", {"code": code})
     assert result.status_code == 200 and result.json()["staff"]["role"] == "OWNER"
+    assert client.get(API + "/billing/subscription/").status_code == 200
+    assert MfaCredential.objects.get(pk=factor.pk).confirmed_at == factor.confirmed_at
     assert post(client, "/auth/password/recovery/", {"email": owner.email}).status_code == 202
     send_account_email(AccountEmail.objects.get(kind="reset").pk)
     token = urlsplit(mail.outbox[-1].body.splitlines()[2]).fragment.removeprefix("token=")

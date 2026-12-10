@@ -22,7 +22,6 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
 from apps.access.services import create_point_record
-from apps.identity.mfa import begin_challenge, requires_mfa, session_verified
 from apps.identity.models import AuditEvent, Staff
 from apps.identity.permissions import IsAuthenticatedStaff
 from apps.identity.provisioning import provision_first_unit
@@ -340,8 +339,6 @@ class PasswordResetView(AccountTokenView):
 
 
 def owner_session(request, staff):
-    if requires_mfa(staff):
-        return begin_challenge(request, staff.user, "STAFF", staff=staff)
     complete_staff_login(request, staff, strong=True)
     return context_data(staff, True)
 
@@ -486,14 +483,9 @@ class OwnerContextView(CookieMutationAPIView):
     permission_classes = [IsAuthenticatedStaff]
 
     def get_memberships(self, request):
-        if not request.auth.strong or not session_verified(
-            request.session, request.user, staff=request.auth.staff
-        ):
+        if not request.auth.strong:
             raise PermissionDenied()
-        choices = memberships(request.user)
-        if not request.session.get("tapserve_mfa_version"):
-            choices = choices.filter(unit__company_id=request.auth.staff.unit.company_id)
-        return choices
+        return memberships(request.user).filter(unit__company_id=request.auth.staff.unit.company_id)
 
     def get(self, request):
         return Response(
@@ -510,8 +502,6 @@ class OwnerContextView(CookieMutationAPIView):
         staff = self.get_memberships(request).filter(pk=validated(Selection, request)["id"]).first()
         if not staff:
             raise NotFound()
-        if not session_verified(request.session, request.user, staff=staff):
-            raise PermissionDenied()
         request.session.cycle_key()
         request.session.update(
             {
