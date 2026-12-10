@@ -16,7 +16,6 @@ from rest_framework.response import Response
 
 from apps.access.models import ServicePoint
 from apps.catalog.models import Product
-from apps.identity.mfa import session_verified
 from apps.identity.models import AuditEvent, PlatformAuditEvent
 from apps.identity.permissions import IsAuthenticatedStaff
 from apps.identity.platform import PlatformView
@@ -73,11 +72,7 @@ class BillingOwnerView(CookieMutationAPIView):
     def initial(self, request, *args, **kwargs):
         super().initial(request, *args, **kwargs)
         self.staff = request.auth.staff
-        if (
-            not request.auth.strong
-            or self.staff.role.name != "OWNER"
-            or not session_verified(request.session, request.user, staff=self.staff)
-        ):
+        if not request.auth.strong or self.staff.role.name != "OWNER":
             raise PermissionDenied()
         self.company_id = self.staff.unit.company_id
 

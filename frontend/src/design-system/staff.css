@@ -90,6 +90,8 @@
 .staff-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 20px; max-width: 850px; }
 .staff-form-grid > .staff-full-width, .staff-form-grid > fieldset, .staff-form-grid > .actions, .staff-form-grid > button { grid-column: 1 / -1; }
 .staff-form-grid fieldset { border-top: 1px solid var(--border); padding-top: 16px; }
+.staff-pin-feedback { display: block; margin-top: 4px; color: var(--muted); }
+.staff-pin-feedback[data-invalid="true"] { color: var(--danger); }
 .staff-permissions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 20px; }
 .staff-destructive { margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--staff-line); }
 .staff-destructive summary { cursor: pointer; color: var(--danger); min-height: 44px; padding: 12px 0; font-weight: 650; }

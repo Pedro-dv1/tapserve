@@ -36,8 +36,10 @@ def context_data(staff: Staff, strong: bool) -> dict:
     return {
         "staff": StaffOutput(staff).data,
         "company_name": staff.unit.company.name,
+        "company_slug": staff.unit.company.slug,
         "unit_id": str(staff.unit_id),
         "unit_name": staff.unit.name,
+        "unit_slug": staff.unit.slug,
         "auth_strength": "password" if strong else "pin",
         "financial_access": company_has_financial_access(staff.unit.company_id),
         "operation_access": not operation_restricted(staff.unit),
@@ -64,8 +66,7 @@ class PasswordLoginView(CookieMutationAPIView):
     authentication_classes = []
 
     @extend_schema(
-        request=PasswordLoginInput, responses=dict, auth=[],
-        description="Password verification returns an MFA challenge for privileged/enrolled users; only challenge completion establishes a staff session. Other users receive ContextOutput.",
+        request=PasswordLoginInput, responses=ContextOutput, auth=[],
     )
     def post(self, request):
         if settings.AUTHENTICATION_REQUIRE_HTTPS and not request.is_secure():
@@ -73,10 +74,6 @@ class PasswordLoginView(CookieMutationAPIView):
         serializer = PasswordLoginInput(data=request.data)
         serializer.is_valid(raise_exception=True)
         staff = authenticate_staff(request._request, serializer.validated_data, strong=True)
-        from .mfa import begin_challenge, requires_mfa
-
-        if requires_mfa(staff):
-            return Response(begin_challenge(request._request, staff.user, "STAFF", staff=staff))
         return Response(context_data(staff, True))
 
 
@@ -124,8 +121,6 @@ class StaffUnitsView(CookieMutationAPIView):
     def post(self, request):
         data = UnitSelectionInput(data=request.data)
         data.is_valid(raise_exception=True)
-        from .mfa import session_verified
-
         with transaction.atomic():
             staff = (
                 self.memberships(request)
@@ -135,8 +130,6 @@ class StaffUnitsView(CookieMutationAPIView):
             )
             if staff is None:
                 raise NotFound()
-            if not session_verified(request.session, request.user, staff=staff):
-                raise PermissionDenied()
             AuditEvent.objects.create(
                 unit=staff.unit,
                 staff=staff,

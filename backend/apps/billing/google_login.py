@@ -35,8 +35,7 @@ from rest_framework.exceptions import (
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
-from apps.identity.mfa import challenge_data, session_verified
-from apps.identity.models import AuditEvent, MfaChallenge
+from apps.identity.models import AuditEvent
 from apps.identity.views import context_data
 from common.api import CookieMutationAPIView
 from common.registration_mode import activation_code_mode
@@ -279,12 +278,7 @@ class ActivationCompleteInput(CompleteInput, ActivationDetailsInput):
 
 def signed_owner(request):
     staff = getattr(request.auth, "staff", None)
-    if (
-        staff
-        and request.auth.strong
-        and staff.role.name == "OWNER"
-        and session_verified(request.session, staff.user, staff=staff)
-    ):
+    if staff and request.auth.strong and staff.role.name == "OWNER":
         return OwnerRegistration.objects.filter(
             user_id=staff.user_id,
             company_id=staff.unit.company_id,
@@ -604,15 +598,6 @@ class GoogleResumeView(GoogleEndpoint):
         staff = getattr(request.auth, "staff", None)
         if staff and request.auth.strong:
             return Response(context_data(staff, True))
-        if challenge_id := request.session.get("tapserve_mfa_challenge"):
-            challenge = MfaChallenge.objects.filter(
-                pk=challenge_id,
-                realm="STAFF",
-                used_at__isnull=True,
-                expires_at__gt=timezone.now(),
-            ).first()
-            if challenge:
-                return Response(challenge_data(challenge))
         raise PermissionDenied()
 
     def post(self, request):

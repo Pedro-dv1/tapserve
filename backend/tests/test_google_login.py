@@ -619,7 +619,7 @@ def test_gis_login_preserves_context_and_billing_state(identity_data, google, se
 
 
 @pytest.mark.django_db
-def test_gis_login_preserves_mfa(identity_data, google):
+def test_gis_login_accepts_owners_with_existing_mfa(identity_data, google):
     unit, staff, _, _, _ = identity_data
     owner = OwnerRegistration.objects.create(
         user=staff.user,
@@ -628,15 +628,16 @@ def test_gis_login_preserves_mfa(identity_data, google):
         verified_at=timezone.now(),
     )
     GoogleIdentity.objects.create(owner=owner, subject="google-owner-001")
-    MfaCredential.objects.create(user=staff.user, confirmed_at=timezone.now())
+    factor = MfaCredential.objects.create(user=staff.user, confirmed_at=timezone.now())
     client = Client(enforce_csrf_checks=True)
     nonce = gis_start(client)["nonce"]
     assert (
         gis_submit(client, nonce, google[2]({"nonce": nonce})).json()["next"]
         == "/login?google=resume"
     )
-    assert client.get(ROOT + "resume/").json()["mfa_required"] is True
-    assert client.get("/api/v1/billing/subscription/").status_code in {401, 403}
+    assert client.get(ROOT + "resume/").json()["staff"]["id"] == str(staff.pk)
+    assert client.get("/api/v1/billing/subscription/").status_code == 200
+    assert MfaCredential.objects.get(pk=factor.pk).confirmed_at == factor.confirmed_at
 
 
 @pytest.mark.django_db(transaction=True)

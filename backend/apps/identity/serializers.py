@@ -7,6 +7,10 @@ from rest_framework import serializers
 from .models import Permission, Role, Staff
 from .permissions import PERMISSION_CODES
 
+STAFF_PIN_ERRORS = dict.fromkeys(
+    ("invalid", "blank", "required", "null"), "O PIN deve ter de 6 a 12 dígitos."
+)
+
 
 class StrictSerializer(serializers.Serializer):
     def to_internal_value(self, data):
@@ -52,7 +56,7 @@ class StaffInput(StrictSerializer):
     idempotency_key = serializers.UUIDField(required=False)
     name = serializers.CharField(max_length=100)
     login_code = serializers.RegexField(r"^[A-Za-z0-9_-]{1,32}$")
-    pin = serializers.RegexField(r"^[0-9]{6,12}$", write_only=True)
+    pin = serializers.RegexField(r"^[0-9]{6,12}$", write_only=True, error_messages=STAFF_PIN_ERRORS)
     role_id = serializers.UUIDField()
     permissions = serializers.ListField(
         child=serializers.ChoiceField(choices=PERMISSION_CODES), max_length=len(PERMISSION_CODES)
@@ -67,7 +71,9 @@ class StaffInput(StrictSerializer):
 class StaffUpdateInput(StrictSerializer):
     name = serializers.CharField(max_length=100, required=False)
     active = serializers.BooleanField(required=False)
-    pin = serializers.RegexField(r"^[0-9]{6,12}$", write_only=True, required=False)
+    pin = serializers.RegexField(
+        r"^[0-9]{6,12}$", write_only=True, required=False, error_messages=STAFF_PIN_ERRORS
+    )
     permissions = serializers.ListField(
         child=serializers.ChoiceField(choices=PERMISSION_CODES),
         max_length=len(PERMISSION_CODES),
@@ -96,8 +102,10 @@ class StaffOutput(serializers.ModelSerializer):
 class ContextOutput(serializers.Serializer):
     staff = StaffOutput()
     company_name = serializers.CharField()
+    company_slug = serializers.SlugField()
     unit_id = serializers.UUIDField()
     unit_name = serializers.CharField()
+    unit_slug = serializers.SlugField()
     auth_strength = serializers.ChoiceField(choices=["pin", "password"])
     financial_access = serializers.BooleanField()
     operation_access = serializers.BooleanField()

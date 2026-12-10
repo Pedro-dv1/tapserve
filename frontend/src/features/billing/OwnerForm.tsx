@@ -3,6 +3,9 @@ import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAt
 import { Icon, SecretInput } from '../../components/Interface';
 
 const contractSteps = ['Sua conta', 'Estabelecimento', 'Plano', 'Pagamento', 'Confirmação'];
+const unitChoiceSteps = ['Sua conta', 'Estabelecimento'];
+
+export type OwnerMembership = { id: string; company: string; unit: string };
 
 export function OwnerFrame({ step, stages = contractSteps, wide = false, auth = false, children }: { step?: number | undefined; stages?: string[] | undefined; wide?: boolean; auth?: boolean; children: ReactNode }) {
   return <main className={`saas-shell${wide ? ' saas-shell-wide' : ''}${auth ? ' saas-shell-auth' : ''}`}>
@@ -21,6 +24,21 @@ export function OwnerFrame({ step, stages = contractSteps, wide = false, auth = 
     </aside>
     <div className="saas-main"><div className="saas-panel">{children}</div></div>
   </main>;
+}
+
+export function OwnerUnitChoice({ memberships, busy, select, children }: {
+  memberships: OwnerMembership[]; busy: boolean; select: (id: string) => void; children?: ReactNode;
+}) {
+  return <OwnerFrame step={1} stages={unitChoiceSteps}>
+    <h1>Escolha a unidade</h1>
+    {children}
+    <div className="saas-choice" aria-busy={busy}>
+      {memberships.map(membership => <button key={membership.id} className="saas-secondary" type="button" disabled={busy} onClick={() => select(membership.id)}>
+        <span className="saas-choice-label"><strong>{membership.unit}</strong><span>{membership.company}</span></span>
+        <Icon name="chevron" size={18} />
+      </button>)}
+    </div>
+  </OwnerFrame>;
 }
 
 export function Field({ label, hint, error, icon, id, type, ...input }: InputHTMLAttributes<HTMLInputElement> & {

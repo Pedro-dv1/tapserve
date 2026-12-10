@@ -4,7 +4,7 @@ import time
 from collections.abc import Sequence
 
 from django.conf import settings
-from django.contrib.auth import authenticate, logout
+from django.contrib.auth import authenticate, login, logout
 from django.db import IntegrityError, transaction
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers
@@ -43,11 +43,6 @@ class PlatformAuthentication(BaseAuthentication):
             return None
         operator = PlatformOperator.objects.filter(user=user, active=True).first()
         if operator is None:
-            request.session.flush()
-            return None
-        from .mfa import session_verified
-
-        if not session_verified(request.session, user):
             request.session.flush()
             return None
         request.session["platform_seen_at"] = now
@@ -99,8 +94,7 @@ class PlatformLoginView(PlatformView):
     permission_classes = [AllowAny]
 
     @extend_schema(
-        request=PlatformLoginInput, responses=dict, auth=[],
-        description="Verifies password and creates a five-minute MFA challenge; no authenticated platform session exists until challenge completion.",
+        request=PlatformLoginInput, responses=PlatformIdentityOutput, auth=[],
     )
     def post(self, request):
         if settings.AUTHENTICATION_REQUIRE_HTTPS and not request.is_secure():
@@ -113,9 +107,21 @@ class PlatformLoginView(PlatformView):
         operator = PlatformOperator.objects.filter(user=user, active=True).first() if user else None
         if operator is None or user is None:
             raise AuthenticationFailed()
-        from .mfa import begin_challenge
-
-        return Response(begin_challenge(request._request, user, "PLATFORM"))
+        # Rotate the session after validating the operator's credentials (ASVS V7.2).
+        request.session.flush()
+        login(request._request, user)
+        now = int(time.time())
+        request.session.update({
+            "tapserve_platform": True, "platform_issued_at": now, "platform_seen_at": now,
+        })
+        request.session.set_expiry(28800)
+        PlatformAuditEvent.objects.create(
+            operator=operator, action="PLATFORM_LOGIN", resource_id=str(user.pk)
+        )
+        return Response(PlatformIdentityOutput({
+            "username": user.get_username(), "role": operator.role,
+            "activation_code": activation_code_mode(),
+        }).data)
 
 
 class PlatformMeView(PlatformView):

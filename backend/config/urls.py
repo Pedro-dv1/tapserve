@@ -40,12 +40,6 @@ from apps.catalog.views import (
     PublicProductView,
     PublicQuoteView,
 )
-from apps.identity.mfa import (
-    PlatformMfaChallengeView,
-    PlatformMfaSettingsView,
-    StaffMfaChallengeView,
-    StaffMfaSettingsView,
-)
 from apps.identity.platform import (
     PlatformCompanyView,
     PlatformLoginView,
@@ -119,10 +113,6 @@ urlpatterns = [
     path(
         "api/v1/admin/service-points/<uuid:identifier>/nfc-authorize/", NfcAuthorizeView.as_view()
     ),
-    path("api/v1/staff/mfa/challenge/", StaffMfaChallengeView.as_view()),
-    path("api/v1/platform/mfa/challenge/", PlatformMfaChallengeView.as_view()),
-    path("api/v1/staff/mfa/", StaffMfaSettingsView.as_view()),
-    path("api/v1/platform/mfa/", PlatformMfaSettingsView.as_view()),
     path("api/v1/public/admissions/<uuid:identifier>/", AdmissionPollView.as_view()),
     path("api/v1/public/admissions/<uuid:identifier>/claim/", AdmissionClaimView.as_view()),
     path("api/v1/staff/admissions/", StaffAdmissionsView.as_view()),

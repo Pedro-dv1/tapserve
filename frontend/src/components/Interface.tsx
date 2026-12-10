@@ -4,6 +4,7 @@ import type { PublicContext } from '../lib/api';
 
 const paths = {
   bag: <path d="M5 7h14l2 14H3L5 7Zm3 0V5a4 4 0 0 1 8 0v2" />,
+  menu: <path d="M4 6h16M4 12h16M4 18h16" />,
   more: <><circle cx="5" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /></>,
   bell: <path d="M6 9a6 6 0 0 1 12 0v7l2 2H4l2-2V9Zm4 12h4" />,
   home: <path d="m3 10 9-7 9 7v11h-7v-7h-4v7H3V10Z" />,
