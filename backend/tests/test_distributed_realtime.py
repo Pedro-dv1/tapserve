@@ -115,7 +115,7 @@ def test_committed_order_notifies_two_independent_native_asgi_processes(
         )
         return subprocess.Popen(  # noqa: S603
             [
-                sys.executable, "-m", "daphne", *endpoint, "-v", "0",
+                sys.executable, "-m", "config.daphne", *endpoint, "-v", "0",
                 "--websocket-max-message-size", "256", "--websocket-max-frame-size", "256",
                 "config.asgi:application",
             ],

@@ -93,7 +93,7 @@ jobs:
         run: |
           set -euo pipefail
           python backend/manage.py migrate --noinput
-          PYTHONPATH=backend python -m daphne -b 127.0.0.1 -p 8000 config.asgi:application &
+          PYTHONPATH=backend python -m config.daphne -b 127.0.0.1 -p 8000 config.asgi:application &
           api_pid=$!
           (cd frontend && exec node_modules/.bin/vite --configLoader native --host 127.0.0.1 --strictPort) &
           app_pid=$!
@@ -123,17 +123,44 @@ jobs:
             done
           } | tee "$RUNNER_TEMP/npm-audit-environment.txt"
           status=0
+          audit() {
+            local project=$1 scope=$2 report=$3 audit_status
+            shift 3
+            if npm audit --package-lock-only --prefix "$project" --offline=false --json "$@" > "$report"; then
+              echo "$project $scope dependencies: audit passed"
+            else
+              audit_status=$?
+              if [ "$status" -eq 0 ]; then status=$audit_status; fi
+              echo "$project $scope dependencies: audit failed (exit $audit_status)"
+              node --input-type=commonjs - "$report" <<'NODE' || echo 'Could not summarize the npm audit JSON.'
+          const { readFileSync } = require('node:fs');
+          let report;
+          try {
+            report = JSON.parse(readFileSync(process.argv[2], 'utf8'));
+          } catch {
+            console.log('npm did not produce a valid JSON report. See the npm output and artifact.');
+          }
+          if (report?.error) {
+            const message = typeof report.message === 'string' ? report.message : '';
+            const code = report.error.code ??
+              message.match(/\b(?:ECONNREFUSED|ECONNRESET|EAI_AGAIN|ENOTFOUND|ETIMEDOUT)\b/)?.[0];
+            console.log(typeof code === 'string' && /^[A-Z0-9_-]+$/.test(code)
+              ? `npm reported error ${code}. See the JSON artifact for details.`
+              : 'npm reported an error. See the JSON artifact for details.');
+          } else if (report?.vulnerabilities) {
+            for (const [name, issue] of Object.entries(report.vulnerabilities)) {
+              if (/^(@[a-z0-9_.-]+\/)?[a-z0-9_.-]+$/i.test(name) &&
+                  ['info', 'low', 'moderate', 'high', 'critical'].includes(issue?.severity)) {
+                console.log(`${name}: ${issue.severity}${issue.isDirect ? ' (direct)' : ' (transitive)'}`);
+              }
+            }
+          }
+          NODE
+            fi
+          }
           for project in frontend site; do
-            if npm audit --package-lock-only --prefix "$project" --offline=false --json > "$RUNNER_TEMP/npm-audit-$project.json"; then
-              echo "$project all dependencies: audit passed"
-            else
-              status=1
-            fi
-            if npm audit --package-lock-only --prefix "$project" --offline=false --omit=dev --json > "$RUNNER_TEMP/npm-audit-$project-runtime.json"; then
-              echo "$project runtime dependencies: audit passed"
-            else
-              status=1
-            fi
+            audit "$project" all "$RUNNER_TEMP/npm-audit-$project.json"
+            audit "$project" runtime "$RUNNER_TEMP/npm-audit-$project-runtime.json" --omit=dev
           done
           exit "$status"
       - name: Save test evidence

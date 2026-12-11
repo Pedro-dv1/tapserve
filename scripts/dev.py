@@ -100,7 +100,7 @@ def main() -> None:
                 [
                     str(python),
                     "-m",
-                    "daphne",
+                    "config.daphne",
                     "-b",
                     bind,
                     "-p",
