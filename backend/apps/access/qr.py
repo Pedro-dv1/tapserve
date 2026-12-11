@@ -30,7 +30,10 @@ def qr_response(point, kind, filename):
             '<p>Escaneie para acessar o atendimento.</p></main></html>',
             title, title, svg,
         )
-        response = HttpResponse(page)
+        response = HttpResponse(page, headers={
+            "Content-Security-Policy":
+                "default-src 'none'; img-src data:; frame-ancestors 'none'; base-uri 'none'",
+        })
     else:
         if kind == "png":
             target = BytesIO()

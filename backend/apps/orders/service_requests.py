@@ -11,7 +11,7 @@ from rest_framework.response import Response
 from apps.access.models import ServicePoint
 from apps.access.views import PublicView
 from apps.identity.models import AuditEvent, IdempotencyRecord
-from apps.identity.permissions import IsOperationalStaff, require_permission
+from apps.identity.permissions import CanConcludeOperation, require_permission
 from apps.identity.serializers import StrictSerializer
 from apps.identity.services import rate_limit
 from common.api import CookieMutationAPIView, page_serializer
@@ -101,6 +101,12 @@ def create_request(device, data: dict) -> dict:
 
 @transaction.atomic
 def _create_request(device, data):
+    from apps.billing.entitlements import lock_managed_company, require_operation
+
+    from .shifts import check_shift, lock_service_unit
+
+    lock_managed_company(device.point.unit.company_id)
+    unit = lock_service_unit(device.point.unit_id)
     point = (
         ServicePoint.objects.select_for_update(of=("self",))
         .select_related("unit__company")
@@ -118,9 +124,8 @@ def _create_request(device, data):
     if previous:
         return previous.response
     if data["kind"] != "CHECK":
-        from apps.billing.entitlements import require_operation
-
-        require_operation(point.unit.company_id, unit_id=point.unit_id, lock=False)
+        check_shift(unit.pk, session)
+        require_operation(unit.company_id, unit_id=unit.pk, lock=False)
     if data["kind"] == "PACKAGING" and (
         not point.unit.leftover_packaging_enabled or session is None
     ):
@@ -130,9 +135,10 @@ def _create_request(device, data):
     if data["kind"] == "CHECK":
         if session is None:
             raise ValidationError("A conta fica disponível após o primeiro pedido confirmado.")
-        if session.status not in {"OPEN", "REOPENED"}:
-            raise Conflict("A conta já foi solicitada ou está em fechamento.")
-        session.status = "CHECK_REQUESTED"
+        if session.check_requested_at or session.status == "CHECK_REQUESTED":
+            raise Conflict("A conta já foi solicitada.")
+        if session.status != "CLOSING":
+            session.status = "CHECK_REQUESTED"
         session.check_requested_at = timezone.now()
         session.version += 1
         session.save(update_fields=["status", "check_requested_at", "version"])
@@ -184,6 +190,12 @@ def _change_request(identity, identifier, data, *, manual):
         scope = {"unit": identity.staff.unit}
         device = None
     else:
+        from apps.billing.entitlements import lock_managed_company
+
+        from .shifts import lock_service_unit
+
+        lock_managed_company(identity.point.unit.company_id)
+        lock_service_unit(identity.point.unit_id)
         scope = {"device": identity, "point_id": identity.point_id}
     candidate = ServiceRequest.objects.filter(id=identifier, **scope).first()
     if candidate is None:
@@ -204,6 +216,12 @@ def _change_request(identity, identifier, data, *, manual):
         if candidate.session_id is not None
         else None
     )
+    from apps.billing.entitlements import can_continue_operation, can_start_operation
+
+    if not can_continue_operation(point.unit):
+        raise PermissionDenied()
+    if not can_start_operation(point.unit) and session is None:
+        raise NotFound()
     call = (
         ServiceRequest.objects.select_for_update(of=("self",))
         .select_related("point", "assigned_to")
@@ -310,7 +328,7 @@ class PublicRequestReceiptView(PublicView):
 
 
 class StaffRequestsView(CookieMutationAPIView):
-    permission_classes = [IsOperationalStaff]
+    permission_classes = [CanConcludeOperation]
 
     @extend_schema(responses=page_serializer(RequestOutput))
     def get(self, request):
@@ -319,6 +337,8 @@ class StaffRequestsView(CookieMutationAPIView):
         query = RequestQuery(data=request.query_params)
         query.is_valid(raise_exception=True)
         scope = {"unit": request.auth.staff.unit}
+        if getattr(request, "continuation_only", False):
+            scope["session__status__in"] = OPEN_STATES
         data = query.validated_data
         if data["status"] == "PENDING":
             scope["status__in"] = ["OPEN", "ASSIGNED"]
@@ -334,7 +354,7 @@ class StaffRequestsView(CookieMutationAPIView):
 
 
 class StaffRequestStatusView(CookieMutationAPIView):
-    permission_classes = [IsOperationalStaff]
+    permission_classes = [CanConcludeOperation]
 
     @extend_schema(request=StaffRequestCommand, responses=RequestOutput)
     def post(self, request, identifier):

@@ -167,20 +167,20 @@ def test_fresh_restaurant_platform_batch_qr_nfc_and_order():
     prepared = plate(admin, detail, "PREPARE")
     assert prepared.status_code == 200, prepared.content
     tag = prepared.json()["plate"]
-    assert tag["url"] != first_data["url"] and tag["written_at"] is None and not tag["verified"]
+    assert tag["url"] == first_data["url"] and tag["written_at"] is None and not tag["verified"]
     assert plate(admin, detail, "PREPARE").json()["plate"]["code"] == tag["code"]
     state = admin.get(API + path).json()["stats"]
     assert state == {"tables": 10, "active": 10, "qr": 10, "linked": 1, "verified": 0, "pending": 1}
     written = plate(admin, detail, "MANUAL", tag, expected_url=tag["url"]).json()["plate"]
     assert written["write_source"] == "MANUAL" and written["written_at"] and not written["verified"]
-    wrong = plate(admin, detail, "VERIFY", tag, expected_url=tag["url"], read_url=first_data["url"]).json()["plate"]
+    wrong = plate(admin, detail, "VERIFY", tag, expected_url=tag["url"], read_url=tag["url"] + "-wrong").json()["plate"]
     assert wrong["checked_at"] and not wrong["verified"]
     verified = plate(admin, detail, "VERIFY", tag, expected_url=tag["url"], read_url=tag["url"]).json()["plate"]
     assert verified["verified"]
     assert admin.get(API + path).json()["stats"]["verified"] == 1
     rewritten = plate(admin, detail, "BROWSER", tag, expected_url=tag["url"]).json()["plate"]
     assert rewritten["write_source"] == "BROWSER" and not rewritten["verified"]
-    assert plate(admin, detail, "VERIFY", tag, expected_url=first_data["url"], read_url=tag["url"]).status_code == 409
+    assert plate(admin, detail, "VERIFY", tag, expected_url=first_data["url"] + "-stale", read_url=tag["url"]).status_code == 409
 
     menu = create(owner, "/admin/menus/", {"name": "Cardápio"})["id"]
     category = create(owner, "/admin/categories/", {"name": "Pratos", "menu": menu})["id"]
@@ -193,6 +193,7 @@ def test_fresh_restaurant_platform_batch_qr_nfc_and_order():
         "type": "TABLE", "number": 11, "menu": menu, "idempotency_key": str(uuid.uuid4()),
     })
     assert admin.get(API + path + "?search=11").json()["results"][0]["id"] == extra["id"]
+    assert post(owner, "/admin/service-shift/", {"action": "OPEN", "expected_id": None}).status_code == 200
     customer, nfc_context = scanner(tag["url"])
     qr_client, qr_context = scanner(first_data["url"])
     assert nfc_context["point"]["id"] == qr_context["point"]["id"] == first["id"]
@@ -212,13 +213,13 @@ def test_fresh_restaurant_platform_batch_qr_nfc_and_order():
     moved = plate(admin, target, "LINK", tag)
     assert moved.status_code == 200, moved.content
     moved_tag = moved.json()["plate"]
-    assert moved_tag["url"] == tag["url"] and moved_tag["version"] == tag["version"] + 1
+    assert moved_tag["url"] == second_url and moved_tag["version"] == tag["version"] + 1
     assert plate(admin, target, "REVOKE", tag).status_code == 409
-    assert DeviceAccess.objects.get(id=nfc_context["device_id"]).revoked_at
+    assert not DeviceAccess.objects.get(id=nfc_context["device_id"]).revoked_at
     assert not DeviceAccess.objects.get(id=qr_context["device_id"]).revoked_at
     assert not DeviceAdmission.objects.filter(tag_id=tag["code"], status="APPROVED").exists()
     assert admin.get(API + detail + "qr/svg/").content == qr_response.content
-    assert customer.get(API + "/public/menu/").status_code == 401
+    assert customer.get(API + "/public/menu/").status_code == 200
     assert qr_client.get(API + "/public/menu/").status_code == 200
     _, fresh_context = scanner(moved_tag["url"])
     assert fresh_context["point"]["id"] == second["id"]
@@ -228,10 +229,10 @@ def test_fresh_restaurant_platform_batch_qr_nfc_and_order():
     option = admin.get(API + path + "plates/").json()["results"][0]
     assert option["location"] is None
     linked_again = plate(admin, target, "LINK", option).json()["plate"]
-    assert linked_again["url"] == tag["url"]
+    assert linked_again["url"] == second_url
     assert plate(admin, target, "REVOKE", linked_again).json()["plate"] is None
     token = urlsplit(tag["url"]).path.split("/")[-1]
-    assert post(Client(enforce_csrf_checks=True), "/public/access/", {"public_token": token}).status_code == 404
+    assert post(Client(enforce_csrf_checks=True), "/public/access/", {"public_token": token}).status_code == 200
     assert admin.get(API + detail + "qr/svg/").status_code == 200
     assert Tag.objects.get(pk=tag["code"]).shipment is None
 

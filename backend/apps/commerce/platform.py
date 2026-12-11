@@ -4,6 +4,7 @@ from datetime import timedelta
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.shortcuts import redirect
 from django.utils import timezone
 from django.utils.crypto import constant_time_compare
@@ -12,7 +13,7 @@ from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 
 from apps.access.models import ServicePoint
-from apps.access.services import cipher, digest
+from apps.access.services import capability_url, cipher, digest, point_url
 from apps.billing.accounts import validated, validated_password
 from apps.identity.models import PlatformOperator
 from apps.identity.platform import PlatformView
@@ -70,11 +71,8 @@ def tag_data(tag, *, url=False):
         "shipment": tag.shipment_id,
         "point": tag.point_id,
         "table": tag.point.label if tag.point else None,
-        "url": settings.PUBLIC_APP_ORIGIN
-        + "/a/"
-        + cipher().decrypt(bytes(tag.token_ciphertext)).decode()
-        if url and not tag.revoked_at
-        else None,
+        "url": (point_url(tag.point) if tag.point_id else capability_url(tag.token_ciphertext))
+        if url and not tag.revoked_at else None,
     }
 
 
@@ -475,8 +473,10 @@ class TagScanView(PlatformView):
             or len(value) != len(prefix) + 43
         ):
             raise NotFound()
+        token_digest = digest(value.removeprefix(prefix))
         rows = Tag.objects.filter(
-            token_digest=digest(value.removeprefix(prefix)), revoked_at=None, operational_company__isnull=True,
+            Q(token_digest=token_digest) | Q(point__token_digest=token_digest),
+            revoked_at=None, operational_company__isnull=True,
         )
         if request.auth.role == REP:
             rows = rows.filter(representative=request.auth)

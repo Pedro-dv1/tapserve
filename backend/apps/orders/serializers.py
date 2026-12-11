@@ -156,6 +156,7 @@ class SessionOutput(serializers.Serializer):
 
 
 class PublicSessionContext(serializers.Serializer):
+    ordering_open = serializers.BooleanField()
     leftover_packaging_enabled = serializers.BooleanField()
     session = SessionOutput(allow_null=True)
     point_status = serializers.ChoiceField(choices=["FREE", "OCCUPIED"])

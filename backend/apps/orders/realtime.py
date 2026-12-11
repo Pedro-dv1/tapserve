@@ -24,7 +24,7 @@ from rest_framework.exceptions import APIException
 
 from apps.access.models import DeviceAccess
 from apps.access.services import active_device
-from apps.billing.entitlements import company_has_financial_access
+from apps.billing.entitlements import can_continue_operation
 from apps.identity.authentication import resolve_staff
 from apps.identity.services import rate_limit
 from apps.organizations.models import Unit
@@ -85,9 +85,7 @@ def audience(scope):
     if (
         identity is None
         or not identity.allows("VIEW_OPERATION")
-        or not company_has_financial_access(
-            identity.staff.unit.company_id, unit_id=identity.staff.unit_id
-        )
+        or not can_continue_operation(identity.staff.unit)
     ):
         return None
     sectors = (
@@ -155,41 +153,69 @@ def connection_parameters():
         "password": database["PASSWORD"],
         "host": database["HOST"],
         "port": database["PORT"],
+        "application_name": "tapserve_realtime",
         **database["OPTIONS"],
     }
 
 
 async def listen(ready):
+    database_pid = None
     try:
         async with await psycopg.AsyncConnection.connect(
             autocommit=True, **connection_parameters()
         ) as database:
-            cursor = await database.execute("SELECT 'tapserve_events_' || md5(current_schema())")
+            database_pid = database.info.backend_pid
+            # The trigger hashes its table's schema, which may follow another schema in search_path.
+            cursor = await database.execute(
+                "SELECT 'tapserve_events_' || md5(n.nspname) "
+                "FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
+                "WHERE c.oid = to_regclass(%s)",
+                (DomainEvent._meta.db_table,),
+            )
             row = await cursor.fetchone()
             if row is None:
-                raise RuntimeError("Notification schema not available")
+                logger.error("notification_table_missing", extra={"database_pid": database_pid})
+                return
             await database.execute(sql.SQL("LISTEN {}").format(sql.Identifier(row[0])))
+            logger.info(
+                "notification_listener_ready",
+                extra={"database_pid": database_pid, "notification_channel": row[0]},
+            )
             ready.set()
-            async for notification in database.notifies():
-                if not notification.payload.isdecimal() or len(notification.payload) > 20:
-                    continue
-                identifier = int(notification.payload)
-                if identifier > 9223372036854775807:
-                    continue
-                event = await database_sync_to_async(
-                    DomainEvent.objects.filter(id=identifier).first
-                )()
-                if event is not None:
+            while True:
+                async for notification in database.notifies(timeout=2):
+                    if not notification.payload.isdecimal() or len(notification.payload) > 20:
+                        continue
+                    identifier = int(notification.payload)
+                    if identifier > 9223372036854775807:
+                        continue
+                    context = {"event_id": identifier, "database_pid": database_pid}
+                    logger.debug("notification_received", extra=context)
+                    event = await database_sync_to_async(
+                        DomainEvent.objects.filter(id=identifier).first
+                    )()
+                    if event is None:
+                        logger.warning("notification_event_missing", extra=context)
+                        continue
+                    logger.debug("notification_dispatch", extra=context)
                     for socket in list(subscribers):
                         try:
                             await socket.refresh(event)
                         except (TimeoutError, psycopg.Error, DatabaseError, OSError):
-                            logger.error("socket_refresh_failed", extra={"error_type": "fanout"})
-                            await socket.close(code=1013)
-    except (TimeoutError, psycopg.Error, DatabaseError, OSError):
-        logger.error("notification_listener_unavailable")
+                            logger.error("socket_refresh_failed", extra=context)
+                            with suppress(OSError):
+                                await socket.close(code=1013)
+                # Probe only the LISTEN connection. A lost transport must end the socket
+                # even when there are no domain events and the ORM connection still works.
+                await asyncio.wait_for(database.execute("SELECT 1"), timeout=4)
+    except (TimeoutError, psycopg.Error, DatabaseError, OSError) as error:
+        logger.error(
+            "notification_listener_unavailable",
+            extra={"database_pid": database_pid, "error_type": type(error).__name__},
+        )
         for socket in list(subscribers):
-            await socket.close(code=1013)
+            with suppress(OSError):
+                await socket.close(code=1013)
     finally:
         ready.set()
 
@@ -235,6 +261,7 @@ class DomainConsumer(AsyncJsonWebsocketConsumer):
             listener_ready = asyncio.Event()
             listener = asyncio.create_task(listen(listener_ready))
         ready = listener_ready
+        self.notification_task = listener
         if ready is None:
             await self.close(code=1013)
             return
@@ -245,7 +272,7 @@ class DomainConsumer(AsyncJsonWebsocketConsumer):
             return
         if self.closing:
             return
-        if listener is None or listener.done():
+        if self.notification_task is None or self.notification_task.done():
             await self.close(code=1013)
             return
         await self.accept()
@@ -277,6 +304,11 @@ class DomainConsumer(AsyncJsonWebsocketConsumer):
             ),
             timeout=2,
         )
+        if event is not None:
+            logger.debug(
+                "notification_sent",
+                extra={"event_id": event.id, "request_id": self.correlation_id},
+            )
 
     async def watch(self):
         lease_id = self.lease
@@ -286,6 +318,9 @@ class DomainConsumer(AsyncJsonWebsocketConsumer):
         try:
             while True:
                 await asyncio.sleep(5)
+                if self.notification_task is None or self.notification_task.done():
+                    await self.close(code=1013)
+                    return
                 current = await database_sync_to_async(audience)(self.scope)
                 if (
                     current is None
@@ -363,14 +398,19 @@ class DomainConsumer(AsyncJsonWebsocketConsumer):
             self.watchdog.cancel()
             with suppress(asyncio.CancelledError):
                 await self.watchdog
-        if self.lease:
-            await database_sync_to_async(
-                lambda: RealtimeLease.objects.filter(id=self.lease).delete()
-            )()
-        if not subscribers and listener and not listener.done():
+        if not subscribers and listener:
             previous_listener = listener
             listener = None
             listener_ready = None
-            previous_listener.cancel()
-            with suppress(asyncio.CancelledError):
-                await previous_listener
+            if not previous_listener.done():
+                previous_listener.cancel()
+                with suppress(asyncio.CancelledError):
+                    await previous_listener
+        if self.lease:
+            try:
+                await database_sync_to_async(
+                    lambda: RealtimeLease.objects.filter(id=self.lease).delete()
+                )()
+            except DatabaseError:
+                # Acquisition already purges expired leases if the database was down at disconnect.
+                logger.warning("socket_lease_cleanup_deferred")

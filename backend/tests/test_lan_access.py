@@ -80,7 +80,7 @@ def test_both_mobile_origins_accept_csrf_without_trusting_other_hosts(point_data
 
 
 @pytest.mark.parametrize(
-    "field", ["token", "active", "access_enabled", "unit", "company", "channels"]
+    "field", ["token", "active", "access_enabled", "unit", "company"]
 )
 def test_404_rejects_wrong_token_and_unavailable_points(point_data, lan_settings, field):
     point, token = point_data
@@ -88,14 +88,19 @@ def test_404_rejects_wrong_token_and_unavailable_points(point_data, lan_settings
         token = ("A" if token[0] != "A" else "B") + token[1:]
     elif field in {"active", "access_enabled"}:
         ServicePoint.objects.filter(id=point.id).update(**{field: False})
-    elif field == "channels":
-        ServicePoint.objects.filter(id=point.id).update(qr_enabled=False, nfc_enabled=False)
     else:
         obj = point.unit if field == "unit" else point.unit.company
         obj.active = False
         obj.save(update_fields=["active"])
     assert access(Client(enforce_csrf_checks=True), token).status_code == 404
     assert DeviceAccess.objects.count() == 0
+
+
+def test_material_channel_flags_do_not_disable_the_shared_url(point_data, lan_settings):
+    point, token = point_data
+    ServicePoint.objects.filter(id=point.id).update(qr_enabled=False, nfc_enabled=False)
+    assert access(Client(enforce_csrf_checks=True), token).status_code == 200
+    assert DeviceAccess.objects.filter(point=point).count() == 1
 
 
 def test_rotated_token_is_rejected_and_expired_or_revoked_devices_need_fresh_access(

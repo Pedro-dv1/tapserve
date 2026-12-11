@@ -13,7 +13,12 @@ from rest_framework.response import Response
 
 from apps.access.models import DeviceAccess, ServicePoint
 from apps.identity.models import AuditEvent, IdempotencyRecord
-from apps.identity.permissions import MANAGEMENT_ROLES, IsOperationalStaff, require_permission
+from apps.identity.permissions import (
+    MANAGEMENT_ROLES,
+    CanConcludeOperation,
+    IsOperationalStaff,
+    require_permission,
+)
 from apps.identity.serializers import StrictSerializer
 from apps.identity.services import rate_limit
 from common.api import CookieMutationAPIView, page_serializer
@@ -197,7 +202,11 @@ def _change_settlement(identity, identifier, data, action, *, receipt_id):
     if action == "REOPEN":
         from apps.billing.entitlements import lock_managed_company
 
+        from .shifts import check_shift, lock_service_unit
+
         lock_managed_company(identity.staff.unit.company_id)
+        unit = lock_service_unit(identity.staff.unit_id)
+        check_shift(unit.pk)
     session, points = lock_session(identity, identifier)
     require_session_access(
         identity,
@@ -221,6 +230,10 @@ def _change_settlement(identity, identifier, data, action, *, receipt_id):
         require_operation(identity.staff.unit.company_id, unit_id=identity.staff.unit_id)
         reopen_session(session, points, data["reason"])
     else:
+        from apps.billing.entitlements import can_continue_operation
+
+        if not can_continue_operation(session.unit):
+            raise PermissionDenied()
         if session.status not in OPEN_STATES:
             raise Conflict("O atendimento está encerrado. Nenhum registro foi alterado.")
         if action == "RECEIPT":
@@ -373,13 +386,15 @@ def reopen_session(session, points, reason):
 
 
 class StaffSessionSettlementView(CookieMutationAPIView):
-    permission_classes = [IsOperationalStaff]
+    permission_classes = [CanConcludeOperation]
 
     @extend_schema(responses=SettlementOutput)
     def get(self, request, identifier):
         require_session_access(request.auth)
         session = ServiceSession.objects.filter(id=identifier, unit=request.auth.staff.unit).first()
-        if session is None:
+        if session is None or (
+            getattr(request, "continuation_only", False) and session.status not in OPEN_STATES
+        ):
             raise NotFound()
         return Response(settlement_data(session))
 
@@ -389,6 +404,8 @@ class StaffSessionStatementView(StaffSessionSettlementView):
     def get(self, request, identifier):
         require_session_access(request.auth)
         session, points = lock_session(request.auth, identifier)
+        if getattr(request, "continuation_only", False) and session.status not in OPEN_STATES:
+            raise NotFound()
         unit = request.auth.staff.unit
         consumption, declared = session_totals(session)
         items = OrderItem.objects.filter(batch__session=session).exclude(
@@ -413,7 +430,7 @@ class StaffSessionStatementView(StaffSessionSettlementView):
 
 
 class ExternalReceiptView(CookieMutationAPIView):
-    permission_classes = [IsOperationalStaff]
+    permission_classes = [CanConcludeOperation]
 
     @extend_schema(request=ExternalReceiptInput, responses=SettlementOutput)
     def post(self, request, identifier):
@@ -423,7 +440,7 @@ class ExternalReceiptView(CookieMutationAPIView):
 
 
 class ExternalReceiptReverseView(CookieMutationAPIView):
-    permission_classes = [IsOperationalStaff]
+    permission_classes = [CanConcludeOperation]
 
     @extend_schema(request=ReceiptReverseInput, responses=SettlementOutput)
     def post(self, request, identifier, receipt_id):
@@ -437,7 +454,7 @@ class ExternalReceiptReverseView(CookieMutationAPIView):
 
 
 class SessionCloseView(CookieMutationAPIView):
-    permission_classes = [IsOperationalStaff]
+    permission_classes = [CanConcludeOperation]
 
     @extend_schema(request=SessionCommand, responses=SettlementOutput)
     def post(self, request, identifier):
@@ -467,7 +484,7 @@ class CommandResultOutput(serializers.Serializer):
 
 
 class SettlementCommandResultView(CookieMutationAPIView):
-    permission_classes = [IsOperationalStaff]
+    permission_classes = [CanConcludeOperation]
 
     @extend_schema(parameters=[CommandResultQuery], responses=CommandResultOutput)
     @transaction.atomic
@@ -476,6 +493,9 @@ class SettlementCommandResultView(CookieMutationAPIView):
         query = CommandResultQuery(data=request.query_params)
         query.is_valid(raise_exception=True)
         session, _ = lock_session(request.auth, identifier)
+        if (getattr(request, "continuation_only", False)
+                and query.validated_data["action"] == "REOPEN"):
+            raise NotFound()
         record = IdempotencyRecord.objects.filter(
             unit=request.auth.staff.unit,
             actor=str(request.auth.staff.id),

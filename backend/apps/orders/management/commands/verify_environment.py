@@ -35,7 +35,7 @@ def post(client, path, body, status=200, *, method="post"):
 
 
 class Command(BaseCommand):
-    help = "Verify local authentication, admission, ordering, receipts and isolation; all DB writes roll back."
+    help = "Verify local authentication, shift access, ordering, receipts and isolation; all DB writes roll back."
 
     def add_arguments(self, parser):
         parser.add_argument("--env", choices=("dev", "qa"), required=True)
@@ -53,7 +53,7 @@ class Command(BaseCommand):
             finally:
                 transaction.set_rollback(True)
         self.stdout.write(
-            "PASS: HTTP views, CSRF, password, PIN, QR/NFC URL, admission, menu, order/edit/status, calls, receipts, closure/history/reuse, tenant/unit authorization and logout. All writes rolled back. Live proxy/WS/browser checks are separate."
+            "PASS: HTTP views, CSRF, password, PIN, QR/NFC URL, shift access, menu, order/edit/status, calls, receipts, closure/history/reuse, tenant/unit authorization and logout. All writes rolled back. Live proxy/WS/browser checks are separate."
         )
 
     def verify(self, env, accounts):
@@ -153,20 +153,13 @@ class Command(BaseCommand):
             strong_other.get(point_path + "url/"), 404, "Other company owner has no point access"
         )
         token = link.rsplit("/", 1)[1]
-        request = post(customer, "/api/v1/public/access/", {"public_token": token}, 202)
-        admission = request["admission_id"]
-        expect(customer.get("/api/v1/public/menu/"), 401, "Pending admission privacy")
+        expect(customer.get("/api/v1/public/menu/"), 401, "Menu before device access")
+        post(customer, "/api/v1/public/access/", {"public_token": token})
         expect(
             other.get(f"/api/v1/staff/sessions/{uuid4()}/settlement/"),
             404,
             "Unknown tenant session",
         )
-        post(
-            waiter,
-            f"/api/v1/staff/admissions/{admission}/decision/",
-            {"idempotency_key": str(uuid4()), "status": "APPROVED"},
-        )
-        post(customer, f"/api/v1/public/admissions/{admission}/claim/", {})
         expect(customer.get("/api/v1/public/menu/"), 200, "Menu")
         unit_id = expect(owner.get("/api/v1/staff/me/"), 200, "Owner scope")["unit_id"]
         product = Product.objects.get(pk=reference(env, f"{unit_id}/Hambúrguer Clássico"))
@@ -307,13 +300,7 @@ class Command(BaseCommand):
         if history["count"] != 1:
             raise CommandError("Closure history missing.")
         newcomer = client()
-        request = post(newcomer, "/api/v1/public/access/", {"public_token": token}, 202)
-        post(
-            waiter,
-            f"/api/v1/staff/admissions/{request['admission_id']}/decision/",
-            {"idempotency_key": str(uuid4()), "status": "APPROVED"},
-        )
-        post(newcomer, f"/api/v1/public/admissions/{request['admission_id']}/claim/", {})
+        post(newcomer, "/api/v1/public/access/", {"public_token": token})
         if order(newcomer)["session_id"] == session_id:
             raise CommandError("New occupation reused the closed session.")
         post(owner, "/api/v1/staff/logout/", {}, 204)

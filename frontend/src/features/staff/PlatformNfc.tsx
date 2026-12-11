@@ -153,8 +153,8 @@ export default function PlatformNfc({ plate, endpoint, listUrl, allowed, changed
             <button type="button" className="secondary" disabled={busy} onClick={() => { void useTag('INSPECT'); }}>Ler conteúdo atual</button>
             <button type="button" className="secondary" disabled={busy} aria-expanded={replacing} onClick={() => setReplacing(value => !value)}>Regravar NFC</button>
           </>}
-          {plate.operational && <button type="button" className="secondary" disabled={busy} onClick={() => { void mutate('UNLINK', plate.code, plate.version, 'Desvincular a plaquinha e encerrar os acessos abertos por ela?'); }}>Desvincular placa</button>}
-          <button type="button" className="ui-danger" disabled={busy} onClick={() => { void mutate('REVOKE', plate.code, plate.version, 'Revogar a plaquinha? O endereço NFC será invalidado. O QR Code da mesa continuará disponível.'); }}>Revogar placa</button>
+          {plate.operational && <button type="button" className="secondary" disabled={busy} onClick={() => { void mutate('UNLINK', plate.code, plate.version, 'Desvincular a placa do inventário deste ponto? O endereço gravado continua sendo o do ponto.'); }}>Desvincular placa</button>}
+          <button type="button" className="ui-danger" disabled={busy} onClick={() => { void mutate('REVOKE', plate.code, plate.version, 'Retirar esta placa do inventário? Para invalidar o endereço compartilhado, gere outro identificador no painel da unidade.'); }}>Revogar placa</button>
         </div>
         {supported && allowed && replacing && <div className="discard-changes">
           <p>Confira a mesa e a URL acima. A regravação substituirá o conteúdo atual da plaquinha.</p>

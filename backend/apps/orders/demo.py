@@ -16,8 +16,7 @@ from django.db import connection, transaction
 from django.test import RequestFactory
 from PIL import Image
 
-from apps.access.admission import decide_admission
-from apps.access.models import DeviceAccess, DeviceAdmission, ServicePoint
+from apps.access.models import DeviceAdmission, ServicePoint
 from apps.access.services import cipher, create_point, exchange, point_url
 from apps.catalog.models import Category, Menu, Option, OptionGroup, Product, ProductionSector
 from apps.catalog.services import delete_image, save_image
@@ -27,6 +26,7 @@ from apps.identity.management.commands.setup_unit import configure_unit
 from apps.identity.models import IdempotencyRecord, PlatformOperator, Staff
 from apps.identity.permissions import ROLE_DEFAULTS
 from apps.identity.services import create_staff
+from apps.orders.models import ServiceShift
 from apps.organizations.models import Company, Unit
 
 from .interventions import StaffItemCancelInput, change_item
@@ -506,20 +506,10 @@ def make_point(env, unit, actor, menu, manifest, *, number=None, name="", kind="
     return point
 
 
-def admitted_device(point, actor):
+def customer_device(point):
     request = browser_request(point)
     token = point_url(point).rsplit("/", 1)[1]
-    admission, _ = exchange(request, token)
-    if not isinstance(admission, DeviceAdmission):
-        raise CommandError("Expected a fresh demo admission.")
-    decide_admission(
-        actor,
-        admission.id,
-        {"idempotency_key": uuid5(admission.id, "approve"), "status": "APPROVED"},
-    )
     device, _ = exchange(request, token)
-    if not isinstance(device, DeviceAccess):
-        raise CommandError("Demo device approval did not issue access.")
     return device
 
 
@@ -533,7 +523,7 @@ def browser_request(point):
 
 
 def new_batch(env, scenario, point, actor, products, *, count=1):
-    device = admitted_device(point, actor)
+    device = customer_device(point)
     classic = products["Hambúrguer Clássico"]
     choices = list(
         Option.objects.filter(group__product=classic, name__in=["Ao ponto", "Queijo"]).values_list(
@@ -784,17 +774,6 @@ def scenarios(env, unit, actor, points, products, manifest, *, primary):
             advance(actor, reused, "DELIVERED")
             settle(actor, reused, point, close=True, method="CARD")
         manifest["scenarios"][scenario] = str(batch.session_id)
-    pending_key = f"{unit.id}/pending"
-    if pending_key not in manifest["refs"]:
-        point = points[9 if primary else 1]
-        # A committed real admission also recovers a manifest write interrupted after DB commit.
-        admission = DeviceAdmission.objects.filter(
-            point=point, status="PENDING", device__isnull=True
-        ).first()
-        if admission is None:
-            request = browser_request(point)
-            admission, _ = exchange(request, point_url(point).rsplit("/", 1)[1])
-        manifest["refs"][pending_key] = str(admission.id)
     return skipped
 
 
@@ -930,6 +909,8 @@ def populate(env, media_keys, *, dry_run):
                 manifest,
             )
             actor = identity(owner)
+            if not ServiceShift.objects.filter(unit=unit).exists():
+                ServiceShift.objects.create(unit=unit, opened_by=owner)
             if company_code == "a" and slug == "centro":
                 for key, role in (("admin", "ADMIN"), ("manager", "MANAGER")):
                     privileged(

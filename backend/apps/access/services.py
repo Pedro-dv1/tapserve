@@ -19,7 +19,6 @@ from apps.identity.services import rate_limit
 from apps.organizations.models import Unit
 from common.idempotency import Conflict, remember, replay
 from common.network import client_address
-from common.registration_mode import activation_code_mode
 
 from .models import DeviceAccess, DeviceAdmission, ServicePoint
 from .serializers import MAX_POINT_BATCH, PointOutput
@@ -112,20 +111,7 @@ def configure_identifier(identity, identifier, data):
         point.token_ciphertext = cipher().encrypt(token.encode())
         point.token_version += 1
         point.save(update_fields=["token_digest", "token_ciphertext", "token_version"])
-        # Rotation invalidates the distributed URL, preserving existing device capabilities.
-        DeviceAccess.objects.filter(point=point, revoked_at__isnull=True).update(
-            point_token_version=point.token_version
-        )
-        from .admission import invalidate_admissions
-
-        DeviceAdmission.objects.filter(
-            point=point, device__isnull=True, status__in=["PENDING", "APPROVED"]
-        ).update(status="REVOKED")
-        if data.get("revoke_devices", False):
-            DeviceAccess.objects.filter(point=point, revoked_at__isnull=True).update(
-                revoked_at=timezone.now()
-            )
-            invalidate_admissions([point.id])
+        revoke_point_credentials(point)
     AuditEvent.objects.create(
         unit=point.unit,
         staff=identity.staff,
@@ -145,6 +131,22 @@ def configure_identifier(identity, identifier, data):
             200,
         )
     return point
+
+
+def revoke_point_credentials(point):
+    from apps.commerce.models import Tag
+    from apps.orders.production import publish
+
+    from .admission import invalidate_admissions
+
+    DeviceAccess.objects.filter(point=point, revoked_at__isnull=True).update(
+        revoked_at=timezone.now()
+    )
+    invalidate_admissions([point.pk])
+    Tag.objects.filter(point=point, revoked_at__isnull=True).update(
+        verified_origin="", checked_at=None, written_at=None, write_source="",
+    )
+    publish(None, "ACCESS_REVOKED", [], point=point)
 
 
 def create_point_record(**fields):
@@ -246,67 +248,55 @@ def create_unit_points(unit, rows):
 
 
 def usable_tag(point, tag_id):
+    """Legacy NFC aliases remain usable at the original point and token version."""
     from apps.commerce.models import Tag
     from apps.commerce.services import CLEARED, READY
+    from common.registration_mode import activation_code_mode
 
-    if not point.access_enabled or not point.nfc_enabled:
-        return False
-    tags = Tag.objects.filter(
-        pk=tag_id, point=point, revoked_at=None, state__in=READY,
-    )
+    tags = Tag.objects.filter(pk=tag_id, point=point, revoked_at=None, state__in=READY,
+                              legacy_point_version=point.token_version)
     if activation_code_mode():
         return tags.filter(
             Q(operational_company_id=point.unit.company_id)
             | Q(operational_company__isnull=True, shipment__unit_id=point.unit_id),
         ).exists()
     return tags.filter(
-        Q(shipment__accepted_at__isnull=False) | Q(shipment__delivered_at__isnull=False),
-        shipment__disputed_at__isnull=True, shipment__order__financial_state__in=CLEARED,
+        Q(operational_company_id=point.unit.company_id)
+        | ((Q(shipment__accepted_at__isnull=False) | Q(shipment__delivered_at__isnull=False))
+           & Q(shipment__unit_id=point.unit_id, shipment__disputed_at__isnull=True,
+               shipment__order__financial_state__in=CLEARED))
     ).exists()
+
+
+def device_is_current(device, point):
+    from apps.billing.entitlements import can_continue_operation, can_start_operation
+    from apps.orders.services import OPEN_STATES
+    from apps.orders.shifts import shift_open
+
+    if (
+        device.point_id != point.pk or device.revoked_at or device.expires_at <= timezone.now()
+        or device.point_token_version != point.token_version or not point.active
+        or not point.unit.active or not point.unit.company.active
+    ):
+        return False
+    if device.tag_id and not usable_tag(point, device.tag_id):
+        return False
+    if device.session_id:
+        return (
+            device.session.unit_id == point.unit_id
+            and device.session.status in OPEN_STATES
+            and can_continue_operation(point.unit)
+        )
+    return shift_open(point.unit_id) and can_start_operation(point.unit)
 
 
 def active_device(token: str | None):
     if not token or len(token) > 128:
         return None
-    now = timezone.now()
-    device = (
-        DeviceAccess.objects.select_related("point__unit__company", "session")
-        .filter(
-            token_digest=digest(token),
-            revoked_at__isnull=True,
-            expires_at__gt=now,
-            point__active=True,
-            point__unit__active=True,
-            point__unit__company__active=True,
-        )
-        .first()
-    )
-    if device is None or device.point_token_version != device.point.token_version:
-        return None
-    from apps.billing.entitlements import operation_restricted
-    from apps.commerce.models import Contract
-
-    if operation_restricted(device.point.unit):
-        return None
-    if device.tag_id:
-        if not usable_tag(device.point, device.tag_id):
-            return None
-    elif activation_code_mode():
-        if not device.point.access_enabled or not (device.point.qr_enabled or device.point.nfc_enabled):
-            return None
-    elif (
-        (not device.point.qr_enabled or not device.point.access_enabled)
-        and Contract.objects.filter(subscription__company_id=device.point.unit.company_id).exists()
-    ):
-        return None
-    if device.session is not None and device.session.status not in {
-        "OPEN",
-        "CHECK_REQUESTED",
-        "CLOSING",
-        "REOPENED",
-    }:
-        return None
-    return device
+    device = DeviceAccess.objects.select_related("point__unit__company", "session").filter(
+        token_digest=digest(token), revoked_at__isnull=True, expires_at__gt=timezone.now(),
+    ).first()
+    return device if device and device_is_current(device, device.point) else None
 
 
 def browser_nonce(request):
@@ -350,121 +340,83 @@ def reclaim_idle_devices(point, session):
 
 
 def exchange(request, token: str, *, expected_point=None):
-    rate_limit("access-ip:" + client_address(request), 30)
-    rate_limit("access-point:" + digest(token), 30)
+    from apps.billing.entitlements import lock_managed_company, require_operation
+    from apps.commerce.models import Contract, Tag
+    from apps.orders.models import ServiceSession, SessionPoint
+    from apps.orders.shifts import check_shift, lock_service_unit
+
+    rate_limit("access-ip:" + client_address(request), 120, 60)
     browser = browser_nonce(request)
     if not isinstance(browser, str):
         raise PermissionDenied("Atualize a página.")
-    from apps.commerce.models import Contract, Tag
-    from apps.commerce.services import READY
-
+    hashed = digest(token)
+    candidate = ServicePoint.objects.filter(token_digest=hashed).first()
+    tag = None
+    if candidate is None:
+        tag = Tag.objects.select_related("point").filter(
+            token_digest=hashed, point__isnull=False, legacy_point_version__isnull=False,
+        ).first()
+        candidate = tag.point if tag else None
+    if candidate is None or (expected_point is not None and candidate.pk != expected_point):
+        raise NotFound()
     with transaction.atomic():
-        hashed = digest(token)
-        tag = Tag.objects.filter(token_digest=hashed, revoked_at=None, state__in=READY).first()
-        point = (
-            ServicePoint.objects.select_for_update(of=("self",))
-            .select_related("unit__company")
-            .filter(
-                **({"pk": tag.point_id} if tag else {"token_digest": hashed}),
-                active=True,
-                access_enabled=True,
-                unit__active=True,
-                unit__company__active=True,
-            )
-            .first()
-        )
-        if point is None or (expected_point is not None and point.pk != expected_point):
-            raise NotFound()
-        from apps.billing.entitlements import require_operation
-
-        by_code = activation_code_mode()
-        commercial = not by_code and Contract.objects.filter(
-            subscription__company_id=point.unit.company_id,
-        ).exists()
-        if tag and not usable_tag(point, tag.pk):
-            raise NotFound()
-        if commercial and not tag and not point.qr_enabled:
-            raise NotFound()
+        lock_managed_company(candidate.unit.company_id)
         try:
-            require_operation(point.unit.company_id, unit_id=point.unit_id, lock=False)
+            unit = lock_service_unit(candidate.unit_id)
         except PermissionDenied:
-            if commercial:
-                raise NotFound() from None
-            raise
-        if not point.qr_enabled and not point.nfc_enabled:
+            raise NotFound() from None
+        point = ServicePoint.objects.select_for_update(of=("self",)).select_related(
+            "unit__company"
+        ).filter(pk=candidate.pk, unit=unit, active=True, access_enabled=True).first()
+        if point is None or (
+            not usable_tag(point, tag.pk) if tag else point.token_digest != hashed
+        ):
             raise NotFound()
-        from apps.orders.models import ServiceSession, SessionPoint
-        from apps.orders.services import OPEN_STATES
+
+        # A closing shift may reuse only the authenticated browser's active occupation.
+        existing = active_device(request.COOKIES.get(settings.DEVICE_COOKIE_NAME))
+        if existing is not None:
+            if existing.point_id != point.pk:
+                raise Conflict("Este navegador já está conectado a outra mesa.")
+            return existing, cipher().decrypt(bytes(existing.token_ciphertext)).decode()
 
         link = SessionPoint.objects.filter(point=point, ended_at__isnull=True).first()
-        session = (
-            ServiceSession.objects.select_for_update().get(id=link.session_id) if link else None
-        )
-        if session is not None and session.status not in OPEN_STATES:
-            raise Conflict("O atendimento desta mesa está sendo encerrado. Tente novamente em instantes.")
-        existing = active_device(request.COOKIES.get(settings.DEVICE_COOKIE_NAME))
-        if existing is not None and existing.point_id != point.id:
-            raise Conflict(
-                "Este navegador já está conectado a outra mesa. "
-                "Para abrir este link agora, use uma janela anônima ou outro navegador."
-            )
-        recovered = (
-            DeviceAccess.objects.filter(
-                point=point,
-                tag=tag,
-                browser_digest=digest(browser),
-                point_token_version=point.token_version,
-                revoked_at__isnull=True,
-                expires_at__gt=timezone.now(),
-            )
-            .filter(Q(session__isnull=True) | Q(session__status__in=OPEN_STATES))
-            .first()
-        )
-        device = existing if existing is not None else recovered
-        if device is not None:
-            if device.session_id is not None and (
-                session is None or device.session_id != session.id
-            ):
-                raise Conflict("O atendimento desta mesa mudou. Leia o QR Code novamente em uma nova janela anônima.")
-            if device.session_id is None and session is not None:
-                device.session = session
-                device.save(update_fields=["session"])
-            return device, cipher().decrypt(bytes(device.token_ciphertext)).decode()
+        session = ServiceSession.objects.select_for_update().get(pk=link.session_id) if link else None
+        try:
+            require_operation(unit.company_id, unit_id=unit.pk, lock=False)
+        except PermissionDenied:
+            if Contract.objects.filter(subscription__company_id=unit.company_id).exists():
+                raise NotFound() from None
+            raise
+        check_shift(unit.pk, session)
+        recovered = DeviceAccess.objects.filter(
+            point=point, browser_digest=digest(browser), point_token_version=point.token_version,
+            revoked_at__isnull=True, expires_at__gt=timezone.now(),
+            session=session,
+        ).first()
+        if recovered is not None and device_is_current(recovered, point):
+            return recovered, cipher().decrypt(bytes(recovered.token_ciphertext)).decode()
         if point.block_new_devices:
             raise PermissionDenied()
-        from .admission import admission_for
-
-        admission = None
-        if not by_code and (not tag or tag.operational_company_id):
-            admission = admission_for(point, digest(browser), session, tag=tag)
-            if admission.status != "APPROVED":
-                return admission, None
         authorized = DeviceAccess.objects.filter(
-            **({"session": session} if session is not None else {"point": point}),
-            revoked_at__isnull=True,
-            expires_at__gt=timezone.now(),
+            **({"session": session} if session is not None else {"point": point, "session": None}),
+            revoked_at__isnull=True, expires_at__gt=timezone.now(),
             point_token_version=F("point__token_version"),
-        ).filter(Q(session__isnull=True) | Q(session__status__in=OPEN_STATES))
+        )
         if authorized.count() >= 5:
             reclaim_idle_devices(point, session)
         if authorized.count() >= 5:
             raise Conflict("Limite de dispositivos atingido.")
         capability = secrets.token_urlsafe(32)
         device = DeviceAccess.objects.create(
-            point=point,
-            tag=tag,
-            session=session,
+            point=point, tag=tag, session=session,
             token_digest=digest(capability),
             token_ciphertext=cipher().encrypt(capability.encode()),
-            browser_digest=digest(browser),
-            point_token_version=point.token_version,
+            browser_digest=digest(browser), point_token_version=point.token_version,
             expires_at=timezone.now() + timedelta(hours=12),
         )
-        if admission:
-            admission.device = device
-            admission.save(update_fields=["device"])
         AuditEvent.objects.create(
-            unit=point.unit, action="DEVICE_AUTHORIZED", resource_id=str(device.id)
+            unit=unit, action="DEVICE_AUTHORIZED", resource_id=str(device.id)
         )
         return device, capability
 

@@ -112,6 +112,24 @@ class IsOperationalStaff(IsAuthenticatedStaff):
         return company_has_financial_access(unit.company_id, unit_id=unit.pk)
 
 
+class CanConcludeOperation(IsOperationalStaff):
+    def has_permission(self, request, view):
+        if super().has_permission(request, view):
+            return True
+        if not IsAuthenticatedStaff.has_permission(self, request, view):
+            return False
+        from apps.billing.entitlements import can_continue_after_suspension
+        from apps.orders.models import ServiceSession
+        from apps.orders.services import OPEN_STATES
+
+        unit = request.auth.staff.unit
+        request.continuation_only = (
+            can_continue_after_suspension(unit)
+            and ServiceSession.objects.filter(unit=unit, status__in=OPEN_STATES).exists()
+        )
+        return request.continuation_only
+
+
 def require_permission(identity, code: str) -> None:
     from rest_framework.exceptions import PermissionDenied
 

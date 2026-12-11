@@ -27,7 +27,12 @@ const form = (event: FormEvent<HTMLFormElement>) => Object.fromEntries(new FormD
 const activationSteps = ['Sua conta', 'Ativação e estabelecimento'];
 
 async function destination() {
-  if (decodeContext(await read('/staff/me/')).activation_code) {
+  const context = decodeContext(await read('/staff/me/'));
+  if (context.continuation_only) {
+    window.location.replace('/admin/operation');
+    return;
+  }
+  if (context.activation_code) {
     window.location.replace('/admin');
     return;
   }

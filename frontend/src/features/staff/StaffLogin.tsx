@@ -10,7 +10,7 @@ import { subscriptionStatusPath } from '../../app/routes';
 
 function openStaffHome(value: unknown) {
   const context = decodeContext(value);
-  window.location.replace(context.financial_access ? staffHome(context) : subscriptionStatusPath);
+  window.location.replace(context.financial_access || context.continuation_only ? staffHome(context) : subscriptionStatusPath);
 }
 
 export default function StaffLogin() {

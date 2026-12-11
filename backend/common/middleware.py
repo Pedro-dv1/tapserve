@@ -91,9 +91,10 @@ class RequestBoundaryMiddleware:
         response["X-Request-ID"] = request.META["tapserve.request_id"]
         if not response.has_header("Cache-Control"):
             response["Cache-Control"] = "no-store"
-        response["Content-Security-Policy"] = (
-            "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
-        )
+        if not response.has_header("Content-Security-Policy"):
+            response["Content-Security-Policy"] = (
+                "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+            )
         response["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
         logger.info(
             "http_response",

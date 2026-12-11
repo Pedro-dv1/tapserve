@@ -221,6 +221,7 @@ def test_owner_operates_without_billing_or_delivery(settings):
     })
     point = owner.company.units.get(name="Centro").servicepoint_set.get(pk=point_id)
     assert admin.get(API + f"/admin/service-points/{point.pk}/qr/").status_code == 200
+    assert post(admin, "/admin/service-shift/", {"action": "OPEN", "expected_id": None}).status_code == 200
     nfc = post(admin, f"/admin/service-points/{point.pk}/nfc-authorize/", {
         "action": "WRITE", "expected_version": point.token_version,
     })

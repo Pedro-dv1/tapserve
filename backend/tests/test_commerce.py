@@ -33,7 +33,6 @@ from apps.commerce.models import (
 from apps.identity.models import PlatformOperator
 from apps.organizations.models import Unit
 from common.idempotency import Conflict
-from tests.test_access import approve_request
 from tests.test_saas_billing import managed, post, sandbox, verified_owner  # noqa: F401
 
 pytestmark = pytest.mark.django_db
@@ -91,6 +90,7 @@ def tag(shipment, point, state=Tag.State.NUMBERED):
         code=secrets.token_hex(8),
         batch="test",
         point=point,
+        legacy_point_version=point.token_version,
         shipment=shipment,
         state=state,
         token_digest=digest(token),
@@ -326,8 +326,6 @@ def test_activation_billing_anchor_and_capability_revocation(commercial, rep, mo
     assert active_device(capability).pk == device.pk and device.tag_id == attached.pk
     request.session = {"tapserve_browser_nonce": "qr-client"}
     qr_token = cipher().decrypt(bytes(attached.point.token_ciphertext)).decode()
-    admission, _ = exchange(request, qr_token)
-    approve_request(admission.pk)
     qr_device, qr_capability = exchange(request, qr_token)
     assert qr_device.point_id == device.point_id and qr_device.tag_id is None
     services.revoke_tag(attached, "LOST")

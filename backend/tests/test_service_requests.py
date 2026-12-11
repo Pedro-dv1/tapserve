@@ -192,29 +192,42 @@ def test_call_claim_race_yields_one_responsible_staff(point_data, identity_data)
 def test_free_point_notifications_do_not_leak_to_other_free_point_or_rollback(
     point_data, identity_data
 ):
-    token = secrets.token_urlsafe(32)
-    ServicePoint.objects.create(
-        unit=identity_data[0],
-        name="Mesa 08",
-        type="TABLE",
-        number=8,
-        token_digest=digest(token),
-        token_ciphertext=cipher().encrypt(token.encode()),
-    )
-    own, other = customer(point_data[1]), customer(token)
+    points = [point_data[0]]
+    clients = [customer(point_data[1])]
+    for unit in (identity_data[0], identity_data[3][1].unit):
+        token = secrets.token_urlsafe(32)
+        point = ServicePoint.objects.create(
+            unit=unit,
+            name="Mesa 08",
+            type="TABLE",
+            number=8,
+            token_digest=digest(token),
+            token_ciphertext=cipher().encrypt(token.encode()),
+        )
+        points.append(point)
+        clients.append(customer(token))
 
     async def scenario():
-        first, second = socket(own, "/ws/v1/public/"), socket(other, "/ws/v1/public/")
+        sockets = [socket(client, "/ws/v1/public/") for client in clients]
         try:
-            for connection in (first, second):
+            for connection in sockets:
                 assert (await connection.connect(timeout=10))[0]
                 assert (await next_message(connection))["kind"] == "SNAPSHOT_REQUIRED"
-            response = await database_sync_to_async(post_with_csrf)(
-                own, "/api/v1/public/service-requests/", call_body()
-            )
-            assert response.status_code == 201
-            assert (await next_message(first))["kind"] == "CALL_OPENED"
-            await assert_no_refresh(second)
+            open_call = database_sync_to_async(post_with_csrf, thread_sensitive=False)
+            responses = await asyncio.gather(*(
+                open_call(client, "/api/v1/public/service-requests/", call_body())
+                for client in clients
+            ))
+            assert [response.status_code for response in responses] == [201, 201, 201]
+            event_by_point = await database_sync_to_async(lambda: dict(
+                DomainEvent.objects.filter(kind="CALL_OPENED").values_list("point_id", "id")
+            ))()
+            assert len(event_by_point) == 3
+            frames = await asyncio.gather(*(next_message(connection) for connection in sockets))
+            assert frames == [
+                {"type": "refresh", "kind": "CALL_OPENED", "event_id": str(event_by_point[point.id])}
+                for point in points
+            ]
 
             def rollback():
                 from apps.orders.production import publish
@@ -224,11 +237,10 @@ def test_free_point_notifications_do_not_leak_to_other_free_point_or_rollback(
                     raise ValueError("Rollback")
 
             await database_sync_to_async(rollback)()
-            await assert_no_refresh(first)
-            await assert_no_refresh(second)
+            await asyncio.gather(*(assert_no_refresh(connection) for connection in sockets))
         finally:
-            await first.disconnect()
-            await second.disconnect()
+            for connection in sockets:
+                await connection.disconnect()
 
     asyncio.run(scenario())
     assert DomainEvent.objects.filter(kind="ROLLED_BACK").count() == 0

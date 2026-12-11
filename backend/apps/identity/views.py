@@ -31,7 +31,20 @@ from .services import authenticate_staff, create_staff, delete_staff, update_sta
 
 
 def context_data(staff: Staff, strong: bool) -> dict:
-    from apps.billing.entitlements import company_has_financial_access, operation_restricted
+    from apps.billing.entitlements import (
+        can_continue_after_suspension,
+        can_start_operation,
+        company_has_financial_access,
+    )
+    from apps.orders.models import ServiceSession
+    from apps.orders.services import OPEN_STATES
+    from apps.orders.shifts import shift_open
+
+    can_start = can_start_operation(staff.unit)
+    continuation = (
+        not can_start and can_continue_after_suspension(staff.unit)
+        and ServiceSession.objects.filter(unit=staff.unit, status__in=OPEN_STATES).exists()
+    )
 
     return {
         "staff": StaffOutput(staff).data,
@@ -42,7 +55,9 @@ def context_data(staff: Staff, strong: bool) -> dict:
         "unit_slug": staff.unit.slug,
         "auth_strength": "password" if strong else "pin",
         "financial_access": company_has_financial_access(staff.unit.company_id),
-        "operation_access": not operation_restricted(staff.unit),
+        "operation_access": can_start or continuation,
+        "continuation_only": continuation,
+        "shift_open": shift_open(staff.unit_id),
         "activation_code": activation_code_mode(),
     }
 
