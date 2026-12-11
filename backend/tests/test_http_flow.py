@@ -1,17 +1,13 @@
 """Real HTTP cookies/CSRF and real PostgreSQL; no mocked order or pricing service."""
 
-import base64
 import json
-import time
 import uuid
 from http.cookiejar import CookieJar
 from urllib.error import HTTPError
-from urllib.parse import parse_qs, urlsplit
 from urllib.request import HTTPCookieProcessor, Request, build_opener
 
 import pytest
 
-from apps.identity.mfa import totp
 from apps.orders.models import OrderBatch, ProductionAssignment, ServiceSession
 from tests.test_orders import payload
 
@@ -56,7 +52,7 @@ def test_customer_confirmation_appears_in_staff_operation_over_http(
     assert call(customer, "/api/v1/public/orders/", body) == (201, receipt)
     assert OrderBatch.objects.count() == 1
     assert call(staff, "/api/v1/staff/operation/")[0] == 401
-    status, challenge = call(
+    status, context = call(
         staff,
         "/api/v1/staff/password-login/",
         {
@@ -66,18 +62,7 @@ def test_customer_confirmation_appears_in_staff_operation_over_http(
             "password": identity_data[-1],
         },
     )
-    assert status == 200 and challenge["mfa_required"] is True
-    assert call(staff, "/api/v1/staff/operation/")[0] == 401
-    seed = parse_qs(urlsplit(challenge["provisioning_uri"]).query)["secret"][0]
-    raw = base64.b32decode(seed + "=" * (-len(seed) % 8))
-    assert (
-        call(
-            staff,
-            "/api/v1/staff/mfa/challenge/",
-            {"code": totp(raw).generate(int(time.time())).decode()},
-        )[0]
-        == 200
-    )
+    assert status == 200 and context["staff"]["role"] == "OWNER"
     operation = call(staff, "/api/v1/staff/operation/")[1]
     assert operation["count"] == 1 and operation["results"][0]["points"][0]["name"] == "Mesa 07"
     session_id = operation["results"][0]["id"]

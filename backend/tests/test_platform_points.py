@@ -17,7 +17,7 @@ from apps.identity.models import AuditEvent, PlatformAuditEvent
 from apps.orders.models import OrderItem, ServiceSession
 from apps.organizations.models import Company, Unit
 from tests.test_activation_codes import generate, operator, registration
-from tests.test_identity import complete_mfa, owner_client, pin_client
+from tests.test_identity import owner_client, pin_client
 from tests.test_saas_billing import API, post
 from tests.test_settlement import command, receipt
 
@@ -135,7 +135,7 @@ def test_fresh_restaurant_platform_batch_qr_nfc_and_order():
     owner = Client(enforce_csrf_checks=True)
     response = post(owner, "/auth/register/", registration(invite["code"]))
     assert response.status_code == 201
-    complete_mfa(owner, response)
+    assert response.json()["staff"]["role"] == "OWNER"
     unit = OwnerRegistration.objects.get().company.units.get()
     path = route(unit)
     assert admin.get(API + "/platform/companies/").json()["results"][0]["id"] == str(unit.company_id)

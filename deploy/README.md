@@ -40,7 +40,7 @@ O exemplo usa TLS nos dois trechos para preservar `request.is_secure()` e o sche
 
 O endpoint de Daphne é `ssl:port=8010:interface=127.0.0.1:privateKey=...:certKey=...`; a porta 8011 pertence ao segundo processo. Esses listeners ficam em loopback e devem permanecer inacessíveis de fora da VPS. Não usar `--proxy-headers` nesse desenho. `TRUSTED_PROXY_NETWORKS` permite apenas os endereços de loopback usados pelo nginx; o proxy sobrescreve `X-TapServe-Client-IP` com `$remote_addr` e remove Forwarded, X-Forwarded-For/Proto e X-Real-IP. O browser não escolhe o IP aceito pelo backend.
 
-Não configurar `real_ip_header` copiando um valor enviado pelo cliente. Se houver CDN/load balancer antes do nginx, é obrigatório definir seus endereços autenticados, TLS, sobrescrita de headers e controles de acesso antes de alterar esse exemplo. A rede de PIN precisa corresponder à origem efetivamente observada após proxies/VPN, e nunca deve ser 0.0.0.0/0.
+Não configurar `real_ip_header` copiando um valor enviado pelo cliente. Se houver CDN/load balancer antes do nginx, é obrigatório definir seus endereços autenticados, TLS, sobrescrita de headers e controles de acesso antes de alterar esse exemplo.
 
 `Origin` do WebSocket é preservado e validado pelo ASGI contra `CSRF_TRUSTED_ORIGINS`. Não substituir Origin pelo domínio do proxy para fazer um handshake indevido passar. HTTP mutation mantém CSRF. Proxy não repete POST (`proxy_next_upstream off`); retry de operação é decidido pela aplicação com chave idempotente.
 
@@ -54,7 +54,7 @@ O manifesto do candidato deve guardar o SHA de `git rev-parse HEAD`, a versão d
 4. Preparar backup e ensaiar a restauração antes de alterações de schema. Revisar `showmigrations`, `migrate --plan` e os SQL/RunPython do release; aplicar uma única vez com o migrator em janela autorizada. Não executar schema changes por cada worker.
 5. Substituir domínio/certificados/caminhos no nginx, copiar a SPA construída para o release e executar `nginx -t`. Revisar validade real da CSP com as telas de cliente/staff/plataforma; API tem CSP própria adicional. HSTS de subdomínios exige que os subdomínios envolvidos suportem HTTPS.
 6. Validar a unidade systemd com `systemd-analyze verify`, preparar arquivos root-owned fora do repositório e iniciar instâncias apenas em janela aprovada. Reload do proxy e restart de workers são ações da implantação futura, não foram executados nesta fase.
-7. Em staging, executar smoke test pelo mesmo proxy previsto para o piloto: health, CSRF, login, MFA, admissão do dispositivo, pedido sintético, duas conexões WS em processos diferentes e revogação.
+7. Em staging, executar smoke test pelo mesmo proxy previsto para o piloto: health, CSRF, login, acesso automático do dispositivo por link durante expediente, pedido sintético, duas conexões WS em processos diferentes e revogação.
 
 A porta pública necessária é HTTPS, com HTTP para redirecionamento. Restrinja rede e egress aos serviços utilizados. Instale o arquivo real de ambiente com proprietário root e modo 0640, com acesso restrito ao grupo de serviço.
 

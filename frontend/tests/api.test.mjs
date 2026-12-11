@@ -53,6 +53,11 @@ test('staff context requires an explicit financial authorization from the server
   assert.throws(() => decodeContext(context), /autorização da assinatura/);
   assert.throws(() => decodeContext({ ...context, financial_access: 'true' }), /autorização da assinatura/);
   assert.equal(decodeContext({ ...context, financial_access: false }).financial_access, false);
+  const decoded = decodeContext({ ...context, financial_access: true, company_slug: 'cafe-qa', unit_slug: 'centro', continuation_only: true, shift_open: false });
+  assert.equal(decoded.company_slug, 'cafe-qa');
+  assert.equal(decoded.unit_slug, 'centro');
+  assert.equal(decoded.continuation_only, true);
+  assert.equal(decoded.shift_open, false);
 });
 
 test('cookie mutations obtain CSRF and send one request without automatic replay', async () => {

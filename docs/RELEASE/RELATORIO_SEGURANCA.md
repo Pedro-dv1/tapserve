@@ -2,7 +2,7 @@
 
 | Controle | Evidência no código e teste |
 | --- | --- |
-| Senha e PIN | `config/settings/base.py` prioriza Argon2. `test_identity.py`, `test_pin_network.py` e `test_mfa.py` cobrem PIN, redes, sessão, segundo fator e revogação. |
+| Senha e PIN | `config/settings/base.py` prioriza Argon2. `test_identity.py` e `test_pin_network.py` cobrem PIN, HTTPS, limite de tentativas, IP do cliente, sessão e revogação. |
 | Empresas, unidades e papéis | `apps/identity/platform.py`, `apps/identity/permissions.py` e `apps/orders/realtime.py`. Os testes de identidade, comércio, acesso e realtime cobrem listas e mutações em escopo, cliente sem privilégios e revogação de permissões. |
 | Tokens de mesa | `apps/access/services.py` valida credencial, ponto, admissão, política de acesso, validade e expiração. `test_access.py`, `test_remediation_access.py` e `test_commerce.py` cobrem limites, unidade inativa, rotação, revogação e códigos. |
 | Bordas HTTP e WSS | Cookies de produção seguros, CSRF nas mutações, validação de Origin no ASGI e limites no proxy. `test_foundation.py`, `test_lan_access.py` e `test_realtime.py`. Validação de TLS, cabeçalhos, CSP, limites e firewall permanece vinculada a staging. |

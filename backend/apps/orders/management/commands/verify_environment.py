@@ -1,10 +1,6 @@
-"""Exercise real HTTP views in a rolled-back transaction, preserving operator MFA and demo data."""
+"""Exercise real HTTP views in a rolled-back transaction, preserving demo data."""
 
-import base64
-import getpass
 import json
-import time
-from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
 
 from django.conf import settings
@@ -14,7 +10,6 @@ from django.test import Client
 
 from apps.access.services import cipher
 from apps.catalog.models import Option, Product
-from apps.identity.mfa import totp
 from apps.orders.demo import credential_path, reference, validate_destination
 
 
@@ -39,22 +34,8 @@ def post(client, path, body, status=200, *, method="post"):
     )
 
 
-def complete_mfa(client, challenge, *, realm="staff"):
-    if not challenge.get("mfa_required"):
-        raise CommandError("Privileged login did not require MFA.")
-    if challenge["enrollment_required"]:
-        encoded = parse_qs(urlsplit(challenge["provisioning_uri"]).query)["secret"][0]
-        raw = base64.b32decode(encoded + "=" * (-len(encoded) % 8))
-        code = totp(raw).generate(int(time.time())).decode()
-    else:
-        code = getpass.getpass(
-            "Existing MFA: current code or unused recovery code (verification rolls back): "
-        )
-    post(client, f"/api/v1/{realm}/mfa/challenge/", {"code": code})
-
-
 class Command(BaseCommand):
-    help = "Verify local authentication/MFA, shift access, ordering, receipts and isolation; all DB writes roll back."
+    help = "Verify local authentication, shift access, ordering, receipts and isolation; all DB writes roll back."
 
     def add_arguments(self, parser):
         parser.add_argument("--env", choices=("dev", "qa"), required=True)
@@ -72,7 +53,7 @@ class Command(BaseCommand):
             finally:
                 transaction.set_rollback(True)
         self.stdout.write(
-            "PASS: HTTP views, CSRF, password/MFA, PIN, QR/NFC URL, shift access, menu, order/edit/status, calls, receipts, closure/history/reuse, tenant/unit authorization and logout. All writes rolled back. Live proxy/WS/browser checks are separate."
+            "PASS: HTTP views, CSRF, password, PIN, QR/NFC URL, shift access, menu, order/edit/status, calls, receipts, closure/history/reuse, tenant/unit authorization and logout. All writes rolled back. Live proxy/WS/browser checks are separate."
         )
 
     def verify(self, env, accounts):
@@ -99,10 +80,9 @@ class Command(BaseCommand):
             403,
             "CSRF enforcement",
         )
-        challenge = post(owner, "/api/v1/staff/password-login/", login)
-        expect(owner.get("/api/v1/staff/me/"), 401, "Partial login has no authorization")
-        complete_mfa(owner, challenge)
-        expect(owner.get("/api/v1/staff/me/"), 200, "Owner MFA")
+        expect(owner.get("/api/v1/staff/me/"), 401, "Anonymous staff access")
+        post(owner, "/api/v1/staff/password-login/", login)
+        expect(owner.get("/api/v1/staff/me/"), 200, "Owner password login")
         strong_other = None
         for key, scope, unit in (
             ("owner-b", f"{env}-horizonte-demo", "principal"),
@@ -112,7 +92,7 @@ class Command(BaseCommand):
             ("manager-horizonte", f"{env}-horizonte-demo", "principal"),
         ):
             administrator = client()
-            challenge = post(
+            post(
                 administrator,
                 "/api/v1/staff/password-login/",
                 {
@@ -122,19 +102,17 @@ class Command(BaseCommand):
                     "password": accounts[key]["password"],
                 },
             )
-            complete_mfa(administrator, challenge)
-            expect(administrator.get("/api/v1/staff/me/"), 200, "Administrative account/MFA")
+            expect(administrator.get("/api/v1/staff/me/"), 200, "Administrative password login")
             if key == "owner-b":
                 strong_other = administrator
         platform = client()
-        challenge = post(
+        expect(platform.get("/api/v1/platform/companies/"), 401, "Anonymous platform access")
+        post(
             platform,
             "/api/v1/platform/login/",
             {"username": f"{env}-platform", "password": accounts["platform"]["password"]},
         )
-        expect(platform.get("/api/v1/platform/companies/"), 401, "Partial platform login")
-        complete_mfa(platform, challenge, realm="platform")
-        expect(platform.get("/api/v1/platform/companies/"), 200, "Platform operator/MFA")
+        expect(platform.get("/api/v1/platform/companies/"), 200, "Platform password login")
         expect(platform.get("/api/v1/staff/me/"), 401, "Separate platform realm")
         for who, scope, unit, key, login_code in (
             (waiter, company, "centro", "a-centro:waiter", "demo-waiter"),

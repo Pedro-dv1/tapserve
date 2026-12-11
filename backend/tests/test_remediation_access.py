@@ -18,8 +18,9 @@ from apps.access.models import DeviceAccess, DeviceAdmission
 from apps.catalog.gallery import ProductPhotosView
 from apps.catalog.models import ProductPhoto
 from apps.identity.models import Permission, RateBucket
+from apps.orders.models import DomainEvent
 from common.middleware import RequestBoundaryMiddleware
-from tests.test_access import customer
+from tests.test_access import approve_request, customer
 from tests.test_identity import owner_client, pin_client, post_with_csrf
 
 
@@ -47,6 +48,21 @@ def test_copied_link_opens_one_public_device_without_admission(point_data):
     assert browser.get("/api/v1/staff/admissions/").status_code == 401
     assert customer(point_data[1], browser) is browser
     assert DeviceAccess.objects.count() == 1
+
+
+def test_legacy_admission_publishes_events_and_can_be_claimed(point_data):
+    point, _ = point_data
+    browser, data = pending(point)
+    admission_id = data["admission_id"]
+    approve_request(admission_id)
+
+    assert post_with_csrf(
+        browser, f"/api/v1/public/admissions/{admission_id}/claim/", {}
+    ).status_code == 200
+    assert browser.get("/api/v1/public/session/").status_code == 200
+    assert list(
+        DomainEvent.objects.filter(point=point).order_by("id").values_list("kind", flat=True)
+    ) == ["ADMISSION_PENDING", "ADMISSION_CHANGED"]
 
 
 def test_legacy_admission_expiry_and_cross_unit_are_enforced(point_data, identity_data):
@@ -219,7 +235,7 @@ def test_gallery_accepts_large_valid_multipart_without_relaxing_other_routes(
     admin = owner_client(identity_data)
     path = f"/api/v1/admin/products/{catalog_data[3].id}/photos/"
     media = Path(__file__).resolve().parents[2] / ".local" / ("gallery-v2-" + uuid.uuid4().hex)
-    media.mkdir()
+    media.mkdir(parents=True)
     with override_settings(MEDIA_ROOT=media):
         token = admin.get("/api/v1/csrf/").json()["csrf_token"]
         response = admin.post(

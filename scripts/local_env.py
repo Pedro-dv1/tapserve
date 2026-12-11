@@ -110,7 +110,6 @@ def initialize():
                 "CSRF_TRUSTED_ORIGINS": f"http://127.0.0.1:{frontend},http://localhost:{frontend}",
                 "CORS_ALLOWED_ORIGINS": "",
                 "PUBLIC_APP_ORIGIN": f"http://127.0.0.1:{frontend}",
-                "STAFF_PIN_NETWORKS": "127.0.0.1/32,::1/128",
                 "TRUSTED_PROXY_NETWORKS": "",
             }
             with backend.open("x", encoding="utf-8") as output:

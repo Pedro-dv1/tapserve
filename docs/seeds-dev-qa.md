@@ -86,7 +86,7 @@ O comando recusa stdout redirecionado e exige confirmação local antes de mostr
 
 Na interface `/staff/login`, selecione login por senha para as contas administrativas e informe empresa, unidade e usuário corretos. Conclua o onboarding MFA com seu aplicativo autenticador e guarde os códigos de recuperação em local privado. A validação desta execução usou o fluxo real de MFA, mas **reverteu a matrícula de teste**: nenhuma conta foi entregue com fator desconhecido para o operador. MFA continua obrigatório. Para a plataforma, use `/platform`, com conta e realm próprios.
 
-Funcionários operacionais entram por código e PIN da respectiva empresa/unidade. Não compartilhe o PIN de outro funcionário ou outro ambiente. O PIN continua restrito à rede configurada; os testes de acesso proibido não alteraram grants.
+Funcionários operacionais entram por código e PIN da respectiva empresa/unidade. Não compartilhe o PIN de outro funcionário ou outro ambiente.
 
 ## Mesas e cenários
 

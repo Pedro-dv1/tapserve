@@ -30,7 +30,7 @@ from apps.commerce.models import (
     Tag,
     UnitActivation,
 )
-from apps.identity.models import MfaCredential, PlatformOperator
+from apps.identity.models import PlatformOperator
 from apps.organizations.models import Unit
 from common.idempotency import Conflict
 from tests.test_saas_billing import managed, post, sandbox, verified_owner  # noqa: F401
@@ -196,7 +196,6 @@ def test_representative_cannot_access_finance_or_other_operator_codes(commercial
     )
     other_code, _ = services.issue_code(other_rep)
     client = Client(enforce_csrf_checks=True)
-    credential = MfaCredential.objects.create(user=rep.user, confirmed_at=timezone.now())
     client.force_login(rep.user)
     session = client.session
     session.update(
@@ -204,7 +203,6 @@ def test_representative_cannot_access_finance_or_other_operator_codes(commercial
             "tapserve_platform": True,
             "platform_issued_at": int(time.time()),
             "platform_seen_at": int(time.time()),
-            "tapserve_mfa_version": credential.version,
         }
     )
     session.save()
@@ -486,7 +484,7 @@ def test_new_contract_grace_includes_d7_and_financial_recovery(commercial, rep, 
     assert reconcile.next_month(date(2027, 1, 30)) == date(2027, 2, 28)
 
 
-def test_owner_contract_api_with_mfa_and_retry(commercial, rep):
+def test_owner_contract_api_and_retry(commercial, rep):
     unit, owner = commercial
     _, code = services.issue_code(rep)
     me = Client(enforce_csrf_checks=True)
