@@ -339,7 +339,6 @@ button.product-copy { flex: 1; padding: 1px 0 0; text-align: left; background: t
 .participant-chip > .participant-choice { display: inline-flex; gap: 6px; align-items: center; padding: 0; min-height: 44px; background: transparent; color: inherit; font: inherit; border: 0; }
 .participant-chip:has(.participant-remove) { padding-block: 0; padding-right: 2px; gap: 4px; }
 .participant-chip > .participant-remove { display: grid; place-items: center; min-width: 44px; min-height: 44px; padding: 10px; border: 0; border-radius: 50%; background: transparent; color: inherit; }
-.connection-warning { margin: 12px 16px; padding: 12px; border-radius: 10px; color: var(--text); background: var(--warm-surface); font-size: .875rem; }
 
 .product-quantity { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 20px 0; font-weight: 600; }
 .content-skeleton .skeleton-photo { height: auto; aspect-ratio: 16 / 9; margin-bottom: 20px; }

@@ -10,6 +10,15 @@ from apps.identity.serializers import StrictSerializer
 
 from .models import OrderBatch, OrderItem, SessionParticipant
 
+PENDING_PREPARATION = ("NEW", "ACCEPTED", "PREPARING")
+READY_OR_LATER = ("READY", "DELIVERING", "DELIVERED")
+
+
+def batch_point_names(batch) -> list[str]:
+    links = list(batch.session.point_links.all())
+    current = [link for link in links if link.ended_at is None]
+    return [link.point.label for link in current or links]
+
 
 class OrderLineInput(QuoteInput):
     expected_unit_price = serializers.DecimalField(
@@ -110,9 +119,7 @@ class BatchOutput(serializers.ModelSerializer):
         return "MANUAL" if batch.staff_id else "CUSTOMER"
 
     def get_point_names(self, batch) -> list[str]:
-        links = list(batch.session.point_links.all())
-        current = [link for link in links if link.ended_at is None]
-        return [link.point.label for link in current or links]
+        return batch_point_names(batch)
 
     def get_all_ready(self, batch) -> bool:
         relevant = [
@@ -120,9 +127,7 @@ class BatchOutput(serializers.ModelSerializer):
             for item in batch.items.all()
             if item.status not in {"CANCELLED", "REJECTED"}
         ]
-        return bool(relevant) and all(
-            status in {"READY", "DELIVERING", "DELIVERED"} for status in relevant
-        )
+        return bool(relevant) and all(status in READY_OR_LATER for status in relevant)
 
     class Meta:
         model = OrderBatch

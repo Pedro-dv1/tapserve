@@ -159,8 +159,16 @@ export function exchangePoint(token: string): Promise<PublicContext | Admission>
   return promise;
 }
 
-export function decodeRefresh(value: unknown): { event_id: string | null; kind: string } {
+export type DeliveryNotice = { order_id: string; point_label: string };
+export type Refresh = { event_id: string | null; kind: string; delivery?: DeliveryNotice };
+
+export function decodeRefresh(value: unknown): Refresh {
   const row = record(value);
   if (row.type !== 'refresh' || (row.event_id !== null && (typeof row.event_id !== 'string' || !/^\d{1,20}$/.test(row.event_id))) || typeof row.kind !== 'string' || !/^[A-Z_]{1,40}$/.test(row.kind)) throw new Error('Mensagem de atualização inválida.');
-  return { event_id: row.event_id as string | null, kind: row.kind };
+  const refresh = { event_id: row.event_id as string | null, kind: row.kind };
+  if (row.kind !== 'ORDER_READY_FOR_DELIVERY') return refresh;
+  const details = record(row.payload);
+  if (refresh.event_id === null || typeof details.order_id !== 'string' || !/^[a-f0-9-]{36}$/.test(details.order_id)
+    || typeof details.point_label !== 'string' || !details.point_label || [...details.point_label].length > 120) throw new Error('Aviso de entrega inválido.');
+  return { ...refresh, delivery: { order_id: details.order_id, point_label: details.point_label } };
 }

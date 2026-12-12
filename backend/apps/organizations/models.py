@@ -25,6 +25,9 @@ class Unit(models.Model):
     leftover_packaging_enabled = models.BooleanField(default=False)
     public_pickup_enabled = models.BooleanField(default=False, editable=False)
     new_orders_paused = models.BooleanField(default=False)
+    delivery_recipient = models.ForeignKey(
+        "identity.Staff", blank=True, null=True, on_delete=models.SET_NULL, related_name="+"
+    )
     menu_layout = models.CharField(
         max_length=9,
         choices=[("EDITORIAL", "Editorial"), ("COMPACT", "Compacto")],

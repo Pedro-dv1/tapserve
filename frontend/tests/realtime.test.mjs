@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { realtimeSnapshot, subscribeRealtime } from '../src/lib/realtime.ts';
 
 test('one socket per audience, deduplication, reconnection snapshot and complete cleanup', async () => {
+  const originalNow = Date.now;
   const previous = Object.fromEntries(['window', 'document', 'navigator', 'location', 'WebSocket', 'fetch'].map(name => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
   const timers = new Map(); let sequence = 0; const sockets = [];
   const window = new EventTarget();
@@ -49,20 +50,45 @@ test('one socket per audience, deduplication, reconnection snapshot and complete
     sockets[1].message({ type: 'refresh', event_id: null, kind: 'SNAPSHOT_REQUIRED' });
     assert.equal(realtimeSnapshot('public').revision, afterEvents + 1);
     sockets[1].close(4401); await new Promise(resolve => setImmediate(resolve));
-    assert.match(realtimeSnapshot('public').status, /Acesso/);
+    assert.equal(realtimeSnapshot('public').revision, afterEvents + 2);
+    assert.equal('status' in realtimeSnapshot('public'), false);
     assert.equal([...timers.values()].filter(timer => !timer.interval).length, 0);
     second(); runTimeout(100); assert.equal(timers.size, 0);
+    let now = originalNow();
+    Date.now = () => now;
     const stop = subscribeRealtime('staff', () => {}); sockets.at(-1).open();
     for (let attempt = 1; attempt <= 6; attempt++) {
+      now += 12_000;
       sockets.at(-1).close(1006); await new Promise(resolve => setImmediate(resolve));
-      if (attempt < 6) { runTimeout(); sockets.at(-1).open(); }
+      assert.equal(realtimeSnapshot('staff').revision, 0);
+      if (attempt < 6) runTimeout();
     }
-    assert.equal(realtimeSnapshot('staff').status, '');
     const revision = realtimeSnapshot('staff').revision;
     [...timers.values()].find(timer => timer.interval && timer.delay === 30_000).callback();
     assert.equal(realtimeSnapshot('staff').revision, revision + 1);
     const count = sockets.length; window.dispatchEvent(new Event('online')); assert.equal(sockets.length, count + 1);
     stop(); runTimeout(100); assert.equal(timers.size, 0);
+    Date.now = originalNow;
+    const alerts = [];
+    const unsubscribeAlerts = subscribeRealtime('staff', () => {}, event => {
+      if (event.kind === 'ORDER_CREATED' || event.delivery) alerts.push(event);
+    });
+    sockets.at(-1).open();
+    const created = { type: 'refresh', event_id: '30', kind: 'ORDER_CREATED' };
+    const ready = { type: 'refresh', event_id: '31', kind: 'ORDER_READY_FOR_DELIVERY', payload: {
+      order_id: '11111111-1111-4111-8111-111111111111', point_label: 'Mesa 07',
+    } };
+    for (const frame of [created, created, ready, ready]) sockets.at(-1).message(frame);
+    sockets.at(-1).close(1006); await new Promise(resolve => setImmediate(resolve));
+    runTimeout(); sockets.at(-1).open();
+    for (const frame of [
+      { type: 'refresh', event_id: null, kind: 'SNAPSHOT_REQUIRED' },
+      { type: 'refresh', event_id: '32', kind: 'ITEM_STATUS_CHANGED' },
+      created, ready, { ...created, event_id: '33' },
+    ]) sockets.at(-1).message(frame);
+    assert.deepEqual(alerts.map(event => event.event_id), ['30', '31', '33']);
+    assert.deepEqual(alerts[1].delivery, ready.payload);
+    unsubscribeAlerts(); runTimeout(100); assert.equal(timers.size, 0);
     // Visibility can resume while the previous socket is still closing.
     const release = subscribeRealtime('public', () => {}); const closing = sockets.at(-1);
     closing.open(); closing.readyState = Socket.CLOSING;
@@ -79,6 +105,7 @@ test('one socket per audience, deduplication, reconnection snapshot and complete
     runTimeout(); assert.equal(sockets.at(-1).readyState, 0);
     finish(); runTimeout(100); assert.equal(timers.size, 0);
   } finally {
+    Date.now = originalNow;
     for (const [name, descriptor] of Object.entries(previous)) { if (descriptor) Object.defineProperty(globalThis, name, descriptor); else delete globalThis[name]; }
   }
 });

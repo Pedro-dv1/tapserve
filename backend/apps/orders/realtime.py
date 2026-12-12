@@ -1,4 +1,4 @@
-"""One PostgreSQL listener per ASGI process; sockets receive scoped invalidations only."""
+"""One PostgreSQL listener per ASGI process for scoped updates and delivery notices."""
 
 import asyncio
 import json
@@ -6,7 +6,6 @@ import logging
 from contextlib import suppress
 from dataclasses import dataclass
 from datetime import timedelta
-from http.cookies import SimpleCookie
 from uuid import UUID, uuid4
 from weakref import WeakSet
 
@@ -17,7 +16,7 @@ from django.conf import settings
 from django.contrib.auth import get_user
 from django.contrib.sessions.backends.db import SessionStore
 from django.db import DatabaseError, transaction
-from django.http import HttpRequest
+from django.http import HttpRequest, parse_cookie
 from django.utils import timezone
 from psycopg import sql
 from rest_framework.exceptions import APIException
@@ -30,6 +29,7 @@ from apps.identity.services import rate_limit
 from apps.organizations.models import Unit
 from common.network import client_address
 
+from .delivery import DELIVERY_PERMISSIONS
 from .models import DomainEvent, RealtimeLease
 from .production import assigned_sectors
 
@@ -47,9 +47,18 @@ class Audience:
     point_id: UUID | None
     all_tables: bool
     sectors: frozenset[str]
+    can_deliver: bool = False
 
     def permits(self, event):
-        return self.unit_id == event.unit_id and (
+        if self.unit_id != event.unit_id:
+            return False
+        if event.kind == "ORDER_READY_FOR_DELIVERY":
+            return (
+                self.can_deliver
+                and event.recipient_id is not None
+                and self.actor == "S:" + str(event.recipient_id)
+            )
+        return (
             # Catalog frames contain only an invalidation, never another point's data.
             event.kind == "CATALOG_CHANGED"
             or self.all_tables
@@ -60,13 +69,12 @@ class Audience:
 
 
 def audience(scope):
-    cookies = SimpleCookie()
+    cookies: dict[str, str] = {}
     for name, value in scope.get("headers", []):
         if name.lower() == b"cookie" and len(value) <= 8192:
-            cookies.load(value.decode("latin1"))
+            cookies.update(parse_cookie(value.decode("latin1")))
     if scope["path"] == "/ws/v1/public/":
-        cookie = cookies.get(settings.DEVICE_COOKIE_NAME)
-        device = active_device(cookie.value if cookie else None)
+        device = active_device(cookies.get(settings.DEVICE_COOKIE_NAME))
         if device is None:
             return None
         return Audience(
@@ -77,8 +85,7 @@ def audience(scope):
             False,
             frozenset(),
         )
-    cookie = cookies.get(settings.SESSION_COOKIE_NAME)
-    session = SessionStore(session_key=cookie.value if cookie else None)
+    session = SessionStore(session_key=cookies.get(settings.SESSION_COOKIE_NAME))
     request = HttpRequest()
     request.session = session
     identity = resolve_staff(session, get_user(request))
@@ -104,6 +111,7 @@ def audience(scope):
         None,
         identity.allows("VIEW_ALL_TABLES"),
         sectors,
+        all(identity.allows(code) for code in DELIVERY_PERMISSIONS),
     )
 
 
@@ -267,14 +275,15 @@ class DomainConsumer(AsyncJsonWebsocketConsumer):
             if not current.permits(event) or event.id in self.recent_ids:
                 return
             self.recent_ids = (self.recent_ids + [event.id])[-100:]
+        frame = {
+            "type": "refresh",
+            "event_id": str(event.id) if event else None,
+            "kind": event.kind if event else "SNAPSHOT_REQUIRED",
+        }
+        if event is not None and event.kind == "ORDER_READY_FOR_DELIVERY":
+            frame["payload"] = event.payload
         await asyncio.wait_for(
-            self.send_json(
-                {
-                    "type": "refresh",
-                    "event_id": str(event.id) if event else None,
-                    "kind": event.kind if event else "SNAPSHOT_REQUIRED",
-                }
-            ),
+            self.send_json(frame),
             timeout=2,
         )
 

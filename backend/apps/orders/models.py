@@ -225,6 +225,10 @@ class DomainEvent(models.Model):
     point = models.ForeignKey("access.ServicePoint", null=True, on_delete=models.PROTECT)
     kind = models.CharField(max_length=40)
     sector_ids = models.JSONField(default=list)
+    recipient = models.ForeignKey(
+        "identity.Staff", blank=True, null=True, on_delete=models.PROTECT, related_name="+"
+    )
+    payload = models.JSONField(blank=True, null=True)
     version = models.PositiveIntegerField()
     created_at = models.DateTimeField(auto_now_add=True)
 

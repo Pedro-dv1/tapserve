@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { chromium, firefox, webkit } from 'playwright';
+import { testOrderAlerts } from './order-alerts.mjs';
 
 // Component integration only: every API is intercepted, so no lab data is mutated.
 const origin = process.env.TAPSERVE_UI_ORIGIN || 'http://127.0.0.1:5173';
@@ -141,5 +142,6 @@ try {
     else assert(starts >= 8, 'Positive control did not start all navigation transitions');
   }
   assert.deepEqual(errors, []);
+  await testOrderAlerts(browser, origin);
   console.log(`PASS SQA-BUG-002: viewport changes, navigation, reduced motion; ${engine} ${browser.version()}, zero pageerrors`);
 } finally { await browser.close(); }

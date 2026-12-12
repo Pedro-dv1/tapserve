@@ -57,6 +57,7 @@ from apps.identity.views import (
     StaffMeView,
     StaffUnitsView,
 )
+from apps.orders.delivery import DeliveryRecipientView
 from apps.orders.interventions import (
     OrderPolicyView,
     PublicItemCancelView,
@@ -100,6 +101,7 @@ from apps.orders.views import (
     StaffDeliveryItemsView,
     StaffOperationView,
     StaffPointMenuView,
+    StaffPrintOrderView,
     StaffSessionOrdersView,
     StaffTablesView,
 )
@@ -176,6 +178,7 @@ urlpatterns = [
     ),
     path("api/v1/admin/staff/sector-options/", SectorOptionsView.as_view()),
     path("api/v1/admin/staff/<uuid:identifier>/sectors/", StaffSectorsView.as_view()),
+    path("api/v1/admin/delivery-recipient/", DeliveryRecipientView.as_view()),
     path("api/v1/staff/production/items/", ProductionItemsView.as_view()),
     path("api/v1/staff/items/<uuid:identifier>/status/", ItemStatusView.as_view()),
     path("api/v1/public/orders/", PublicOrdersView.as_view()),
@@ -187,6 +190,7 @@ urlpatterns = [
         PublicParticipantDetailView.as_view(),
     ),
     path("api/v1/staff/orders/", ManualOrderView.as_view()),
+    path("api/v1/staff/orders/<uuid:identifier>/print/", StaffPrintOrderView.as_view()),
     path("api/v1/staff/tables/", StaffTablesView.as_view()),
     path("api/v1/staff/tables/<uuid:identifier>/menu/", StaffPointMenuView.as_view()),
     path("api/v1/staff/operation/", StaffOperationView.as_view()),
