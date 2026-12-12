@@ -5,11 +5,12 @@ import { useEffect, useRef, useState } from 'react';
 import { ApiError, record, request } from '../../lib/api';
 import { useRealtime } from '../../lib/useRealtime';
 import { ErrorState, LoadingSkeleton } from '../../components/Interface';
-import { ConnectionStatus, Editor, PageHeader, Pagination, StatusTag } from './StaffUI';
+import { Editor, PageHeader, Pagination, StatusTag } from './StaffUI';
 import { StatusAction } from './Operation';
 import { decodeWorkItems, elapsedMinutes } from './workItems';
 import type { WorkItem } from './workItems';
 import { FulfillmentBadge } from '../../components/Fulfillment';
+import PrintOrder from './PrintOrder';
 
 const columns = [{ label: 'Novos', states: ['NEW', 'ACCEPTED'] }, { label: 'Em preparo', states: ['PREPARING'] }, { label: 'Prontos', states: ['READY'] }];
 const nextStatus: Record<string, { status: string; label: string }> = { NEW: { status: 'ACCEPTED', label: 'Aceitar item' }, ACCEPTED: { status: 'PREPARING', label: 'Iniciar preparo' }, PREPARING: { status: 'READY', label: 'Marcar pronto' } };
@@ -62,14 +63,30 @@ export default function Production() {
     return () => { controller.abort(); window.clearInterval(timer); window.removeEventListener('focus', load); window.removeEventListener('online', load); };
   }, [page, reload, realtime.revision, sector]);
   const refresh = () => setReload(value => value + 1);
+  const ordersWithPrint = new Set<string>();
   return <section className="operational-surface">
     <PageHeader title="Produção" description="Itens organizados por etapa, nos setores autorizados para você." />
-    <ConnectionStatus status={realtime.status} />
     {error && <ErrorState message={error} retry={refresh} />}
     <div className="staff-toolbar"><label>Setor<select value={sector} onChange={event => { setSector(event.target.value); setPage(1); setItems(null); }}><option value="">Todos os meus setores</option>{Object.entries(knownSectors).map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label><span className="muted">Itens mais antigos primeiro</span></div>
     {items === null ? error ? null : <LoadingSkeleton variant="production" /> : <div className="kds-columns">{columns.map(column => {
       const visible = items.filter(item => column.states.includes(item.status));
-      return <section className="staff-kds-column" key={column.label}><header><h2>{column.label}</h2><StatusTag>{visible.length} nesta página</StatusTag></header>{visible.length === 0 ? <p className="staff-kds-empty">Nenhum item nesta etapa, nesta página.</p> : visible.map(item => <ProductionCard key={item.id} item={item} now={now} refresh={refresh} />)}</section>;
+      const orders = new Map<string, WorkItem[]>();
+      for (const item of visible) {
+        const order = orders.get(item.order_id);
+        if (order) order.push(item);
+        else orders.set(item.order_id, [item]);
+      }
+      return <section className="staff-kds-column" key={column.label}>
+        <header><h2>{column.label}</h2><StatusTag>{visible.length} nesta página</StatusTag></header>
+        {visible.length === 0 ? <p className="staff-kds-empty">Nenhum item nesta etapa, nesta página.</p> : [...orders].map(([id, order]) => {
+          const showPrint = !ordersWithPrint.has(id);
+          ordersWithPrint.add(id);
+          return <section key={id} className="production-order" aria-label={`Pedido #${id.slice(0, 8)}`}>
+            <div className="production-order-header"><strong>Pedido #{id.slice(0, 8)}</strong>{showPrint && <PrintOrder id={id} />}</div>
+            {order.map(item => <ProductionCard key={item.id} item={item} now={now} refresh={refresh} />)}
+          </section>;
+        })}
+      </section>;
     })}</div>}
     <Pagination page={page} next={next} label="Produção" change={value => { setPage(value); setItems(null); }} />
   </section>;

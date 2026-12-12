@@ -10,7 +10,7 @@ import ManualOrder from './ManualOrder';
 import Toast, { useSuccessToast } from '../../components/Toast';
 import ItemActions from '../customer/ItemActions';
 import { EmptyState, ErrorState, LoadingSkeleton } from '../../components/Interface';
-import { ConnectionStatus, Pagination, StatusTag } from './StaffUI';
+import { Pagination, StatusTag } from './StaffUI';
 import { brl } from '../customer/menuData';
 import { statusNames } from '../customer/orderStatus';
 import { FulfillmentBadge } from '../../components/Fulfillment';
@@ -64,7 +64,7 @@ export default function Operation({ context }: { context: StaffContext }) {
     return () => { controller.abort(); window.clearInterval(timer); window.removeEventListener('focus', load); window.removeEventListener('online', load); document.removeEventListener('visibilitychange', load); };
   }, [page, filter, search, reload, realtime.revision]);
   const refresh = () => setReload(value => value + 1);
-  return <section className="operational-surface"><h1 className="sr-only">Mesas</h1><Toast message={message} clear={setMessage} /><ConnectionStatus status={realtime.status} />
+  return <section className="operational-surface"><h1 className="sr-only">Mesas</h1><Toast message={message} clear={setMessage} />
     <nav className="table-filters" aria-label="Filtros de mesas">{Object.entries(tableFilters).map(([value, label]) => <button key={value} aria-pressed={filter === value} onClick={() => { setFilter(value); setPage(1); const url = new URL(window.location.href); url.searchParams.set('filter', value); window.history.replaceState(null, '', url); }}>{label}</button>)}</nav>
     <div className="staff-toolbar"><label className="staff-search">Buscar mesa<input type="search" value={query} maxLength={100} placeholder="Número ou nome da mesa" onChange={event => setQuery(event.target.value)} /></label></div>
     {error && <ErrorState message={error} retry={refresh} />}{points === null ? !error && <LoadingSkeleton variant="operation" /> : !points.length ? <EmptyState title="Nenhuma mesa encontrada">Revise a busca ou o filtro selecionado.</EmptyState> : <div className="staff-table-grid">{points.map(point => <article className="session-stack" key={point.id}>

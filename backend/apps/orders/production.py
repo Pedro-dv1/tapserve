@@ -18,6 +18,7 @@ from apps.organizations.models import Unit
 from common.api import CookieMutationAPIView, page_serializer
 from common.idempotency import Conflict, remember, replay
 
+from .delivery import eligible_delivery_staff
 from .models import (
     DomainEvent,
     ItemStatusEvent,
@@ -26,11 +27,13 @@ from .models import (
     ServiceSession,
     SessionPoint,
 )
-from .serializers import ItemOutput
+from .serializers import PENDING_PREPARATION, ItemOutput, batch_point_names
 from .services import OPEN_STATES
 
 
-def publish(session, kind: str, sector_ids, *, point=None) -> DomainEvent:
+def publish(
+    session, kind: str, sector_ids, *, point=None, recipient_id=None, payload=None
+) -> DomainEvent:
     if not connection.in_atomic_block:
         raise RuntimeError("Domain publication must share its mutation transaction")
     event = DomainEvent.objects.create(
@@ -40,9 +43,45 @@ def publish(session, kind: str, sector_ids, *, point=None) -> DomainEvent:
         kind=kind,
         version=session.version if session is not None else 1,
         sector_ids=sorted(str(value) for value in set(sector_ids)),
+        recipient_id=recipient_id,
+        payload=payload,
     )
     # The database trigger delivers only at commit; rollback leaves no notification.
     return event
+
+
+def notify_order_ready(session, item, previous_status):
+    # Every item mutation takes the session lock before changing the batch's readiness.
+    if previous_status not in PENDING_PREPARATION or item.status in PENDING_PREPARATION:
+        return
+    items = OrderItem.objects.filter(batch_id=item.batch_id)
+    if items.filter(status__in=PENDING_PREPARATION).exists():
+        return
+    fallback = session.unit.delivery_recipient_id
+    ready_items = items.filter(status=OrderItem.State.READY)
+    if not ready_items.exists():
+        return
+    explicit = (
+        ready_items.exclude(delivered_by_id=None)
+        .order_by("id")
+        .values_list("delivered_by_id", flat=True)
+        .first()
+    )
+    eligible = set(
+        eligible_delivery_staff(session.unit_id)
+        .filter(id__in=[explicit, fallback])
+        .values_list("id", flat=True)
+    )
+    recipient = next((value for value in (explicit, fallback) if value in eligible), None)
+    if recipient is not None:
+        points = " + ".join(batch_point_names(item.batch))[:120]
+        publish(
+            session,
+            "ORDER_READY_FOR_DELIVERY",
+            [],
+            recipient_id=recipient,
+            payload={"order_id": str(item.batch_id), "point_label": points or "Atendimento da unidade"},
+        )
 
 
 class StatusInput(StrictSerializer):
@@ -71,6 +110,7 @@ class SectorAssignmentOutput(serializers.Serializer):
 
 class ProductionItemOutput(ItemOutput):
     session_id = serializers.UUIDField(source="batch.session_id", read_only=True)
+    order_id = serializers.UUIDField(source="batch_id", read_only=True)
     point_names = serializers.SerializerMethodField()
 
     def get_point_names(self, item) -> list[str]:
@@ -81,7 +121,7 @@ class ProductionItemOutput(ItemOutput):
         ]
 
     class Meta(ItemOutput.Meta):
-        fields = [*ItemOutput.Meta.fields, "session_id", "point_names"]
+        fields = [*ItemOutput.Meta.fields, "session_id", "order_id", "point_names"]
 
 
 def assigned_sectors(identity):
@@ -211,6 +251,7 @@ def _transition(identity, identifier, data):
         details={"previous_status": old, "status": target},
     )
     publish(session, "ITEM_STATUS_CHANGED", [item.sector_id])
+    notify_order_ready(session, item, old)
     result = dict(ItemOutput(item).data)
     remember(
         session.unit,

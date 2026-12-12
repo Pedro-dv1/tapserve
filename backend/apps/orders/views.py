@@ -22,7 +22,7 @@ from apps.identity.services import rate_limit
 from common.api import CookieMutationAPIView, page_serializer
 
 from .models import OrderBatch, OrderItem, ServiceRequest, ServiceSession, SessionPoint
-from .production import ProductionItemOutput, work_items
+from .production import ProductionItemOutput, assigned_sectors, work_items
 from .serializers import (
     BatchOutput,
     ManualOrderInput,
@@ -60,7 +60,10 @@ class DeliveryQuery(OperationQuery):
     attention = serializers.BooleanField(default=False)
 
 
-def batches(scope):
+def batches(scope, *, sectors=None):
+    items = OrderItem.objects.select_related("participant", "batch__session__unit")
+    if sectors is not None:
+        items = items.filter(sector_id__in=sectors)
     return (
         OrderBatch.objects.filter(**scope)
         .select_related("session__unit", "staff")
@@ -68,9 +71,7 @@ def batches(scope):
             "session__point_links__point",
             Prefetch(
                 "items",
-                queryset=OrderItem.objects.select_related(
-                    "participant", "batch__session__unit"
-                ).order_by("created_at", "id"),
+                queryset=items.order_by("created_at", "id"),
             ),
         )
         .order_by("-created_at", "id")
@@ -266,6 +267,26 @@ def staff_orders(request):
     pager = PageNumberPagination()
     page: list[OrderBatch] | None = pager.paginate_queryset(rows, request)
     return pager.get_paginated_response(BatchOutput(page, many=True).data)
+
+
+class StaffPrintOrderView(CookieMutationAPIView):
+    permission_classes = [IsOperationalStaff]
+
+    @extend_schema(responses=BatchOutput)
+    def get(self, request, identifier):
+        require_permission(request.auth, "VIEW_OPERATION")
+        scope = {"id": identifier, "session__unit": request.auth.staff.unit}
+        sectors = None
+        if request.auth.allows("VIEW_ALL_TABLES"):
+            require_permission(request.auth, "VIEW_ALL_TABLES")
+        else:
+            require_permission(request.auth, "UPDATE_PRODUCTION_STATUS")
+            sectors = assigned_sectors(request.auth)
+            scope["session__status__in"] = OPEN_STATES
+        batch = batches(scope, sectors=sectors).first()
+        if batch is None or not batch.items.all():
+            raise NotFound()
+        return Response(BatchOutput(batch).data)
 
 
 class TableQuery(OperationQuery):

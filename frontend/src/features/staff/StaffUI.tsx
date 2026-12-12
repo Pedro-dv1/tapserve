@@ -18,8 +18,3 @@ export function StatusTag({ children, attention = false }: { children: ReactNode
 export function Editor({ title, close, children, busy = false, guardChanges = true, className = '' }: { title: string; close: () => void; children: ReactNode; busy?: boolean; modal?: boolean; guardChanges?: boolean; className?: string }) {
   return <Modal open title={title} close={close} busy={busy} guardChanges={guardChanges} className={`staff-editor staff-modal ${className}`}>{children}</Modal>;
 }
-
-export function ConnectionStatus({ status }: { status: string }) {
-  if (!status) return null;
-  return <p className="staff-connection attention" role="status"><Icon name="info" size={16} />{status}</p>;
-}

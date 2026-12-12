@@ -4,7 +4,7 @@ import type { Item } from '../customer/orderData';
 import { statusNames } from '../customer/orderStatus';
 import { fulfillmentMode } from '../customer/fulfillment';
 
-export type WorkItem = Item & { session_id: string; points: string[]; sector_name: string; sector_id: string; created_at: string };
+export type WorkItem = Item & { order_id: string; session_id: string; points: string[]; sector_name: string; sector_id: string; created_at: string };
 
 export function decodeWorkItems(value: unknown) {
   const row = record(value);
@@ -17,7 +17,7 @@ export function decodeWorkItems(value: unknown) {
     if (!Number.isFinite(Date.parse(created))) throw new Error('Data do pedido inválida.');
     const total = text(item.line_total); cents(total);
     return {
-      id: text(item.id), product_id: text(item.product_id), version: item.version,
+      id: text(item.id), order_id: text(item.order_id), product_id: text(item.product_id), version: item.version,
       fulfillment_mode: fulfillmentMode(item.fulfillment_mode),
       name: text(snapshot.name), sector_name: text(snapshot.sector_name), sector_id: text(item.sector_id),
       option_ids: snapshot.options.map((value: unknown) => text(record(value).id)),

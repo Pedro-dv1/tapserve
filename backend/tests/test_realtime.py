@@ -55,6 +55,28 @@ async def assert_no_refresh(connection):
 
 
 @pytest.mark.django_db(transaction=True)
+def test_browser_preferences_do_not_discard_websocket_credentials(point_data, identity_data):
+    staff = owner_client(identity_data)
+    public = customer(point_data[1])
+
+    async def scenario():
+        for client, path in ((staff, "/ws/v1/staff/"), (public, "/ws/v1/public/")):
+            connection = socket(client, path)
+            connection.scope["headers"] = [
+                (name, b'preferences={"layout":"compact"}; ' + value)
+                if name == b"cookie" else (name, value)
+                for name, value in connection.scope["headers"]
+            ]
+            try:
+                assert (await connection.connect(timeout=10))[0]
+                assert (await next_message(connection))["kind"] == "SNAPSHOT_REQUIRED"
+            finally:
+                await connection.disconnect()
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.django_db(transaction=True)
 def test_origin_tenant_revocation_reconnect_and_read_only_socket(
     point_data, catalog_data, identity_data
 ):

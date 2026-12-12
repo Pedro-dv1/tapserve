@@ -25,7 +25,7 @@ from common.api import CookieMutationAPIView
 from common.idempotency import Conflict, remember, replay
 
 from .models import OrderItem, SelectedOption, ServiceSession, SessionParticipant
-from .production import publish
+from .production import notify_order_ready, publish
 from .serializers import ItemOutput
 from .services import OPEN_STATES, require_device
 
@@ -206,6 +206,8 @@ def _change_item(identity, identifier, data, *, cancel, manual):
         details={"before": before, "after": item_record(item)},
     )
     publish(session, action, [previous_sector, item.sector_id])
+    if cancel:
+        notify_order_ready(session, item, before["status"])
     result = dict(ItemOutput(item, context={"device": device}).data)
     remember(session.unit, actor, action, str(item.id), data["idempotency_key"], data, result, 200)
     return result

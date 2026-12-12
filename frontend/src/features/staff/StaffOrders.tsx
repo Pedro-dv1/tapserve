@@ -6,8 +6,10 @@ import { decodeBatches } from '../customer/orderData';
 import type { Batch } from '../customer/orderData';
 import { statusNames } from '../customer/orderStatus';
 import { EmptyState, ErrorState, LoadingSkeleton } from '../../components/Interface';
-import { ConnectionStatus, PageHeader, Pagination } from './StaffUI';
+import { PageHeader, Pagination } from './StaffUI';
 import { DeliveryAction, ItemContent } from './Operation';
+import NewOrderSound from './NewOrderSound';
+import PrintOrder from './PrintOrder';
 
 export default function StaffOrders({ context }: { context: StaffContext }) {
   const realtime = useRealtime('staff');
@@ -27,9 +29,10 @@ export default function StaffOrders({ context }: { context: StaffContext }) {
     return () => { controller.abort(); window.clearInterval(timer); window.removeEventListener('focus', load); window.removeEventListener('online', load); document.removeEventListener('visibilitychange', load); };
   }, [page, status, reload, realtime.ordersRevision]);
   const refresh = () => setReload(value => value + 1);
-  return <section className="operational-surface"><PageHeader title="Pedidos" description="Pedidos da unidade, enviados pelos clientes e pela equipe." /><ConnectionStatus status={realtime.status} />
+  const soundKey = `tapserve.order-sound:${context.unit_id}:${context.staff.id}`;
+  return <section className="operational-surface"><PageHeader title="Pedidos" description="Pedidos da unidade, enviados pelos clientes e pela equipe." action={<NewOrderSound key={soundKey} storageKey={soundKey} />} />
     <label>Estado dos itens<select value={status} onChange={event => { setStatus(event.target.value); setPage(1); setBatches(null); }}><option value="">Todos os estados</option>{Object.entries(statusNames).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-    {error && <ErrorState message={error} retry={refresh} />}{batches === null ? !error && <LoadingSkeleton variant="orders" /> : !batches.length ? <EmptyState title="Nenhum pedido encontrado">Os novos pedidos aparecerão automaticamente aqui.</EmptyState> : batches.map(batch => <article className="session-stack" key={batch.id}><header><h2>{batch.point_names?.join(' + ') || 'Pedido da unidade'}</h2><p>Pedido #{batch.id.slice(0, 8)} · <time dateTime={batch.created_at}>{new Date(batch.created_at).toLocaleString('pt-BR')}</time></p><p>{batch.origin === 'MANUAL' ? `Manual${batch.staff_name ? ` · ${batch.staff_name}` : ''}` : 'Cliente'}</p></header>{batch.notes && <p className="staff-item-notes">{batch.notes}</p>}<ul className="staff-order-items">{batch.items.map(item => <li key={item.id}><ItemContent item={item} /><DeliveryAction item={item} context={context} changed={refresh} /></li>)}</ul></article>)}
+    {error && <ErrorState message={error} retry={refresh} />}{batches === null ? !error && <LoadingSkeleton variant="orders" /> : !batches.length ? <EmptyState title="Nenhum pedido encontrado">Os novos pedidos aparecerão automaticamente aqui.</EmptyState> : batches.map(batch => <article className="session-stack" key={batch.id}><header><h2>{batch.point_names?.join(' + ') || 'Pedido da unidade'}</h2><p>Pedido #{batch.id.slice(0, 8)} · <time dateTime={batch.created_at}>{new Date(batch.created_at).toLocaleString('pt-BR')}</time></p><p>{batch.origin === 'MANUAL' ? `Manual${batch.staff_name ? ` · ${batch.staff_name}` : ''}` : 'Cliente'}</p></header><PrintOrder id={batch.id} />{batch.notes && <p className="staff-item-notes">{batch.notes}</p>}<ul className="staff-order-items">{batch.items.map(item => <li key={item.id}><ItemContent item={item} /><DeliveryAction item={item} context={context} changed={refresh} /></li>)}</ul></article>)}
     <Pagination page={page} next={next} label="Pedidos" change={value => { setPage(value); setBatches(null); }} />
   </section>;
 }

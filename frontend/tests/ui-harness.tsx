@@ -29,7 +29,7 @@ function PaginationRelease() {
   return <><Pagination page={1} next busy={busy} change={() => {}} label="Contraste" /><button type="button" onClick={() => setBusy(false)}>Liberar controles</button></>;
 }
 const fixture = {
-  id: 'qa-item', product_id: 'qa-product', session_id: 'qa-session', version: 1, quantity: 1,
+  id: 'qa-item', order_id: 'qa-order', product_id: 'qa-product', session_id: 'qa-session', version: 1, quantity: 1,
   name: 'Produto com nome longo e informações adicionais '.repeat(5), points: ['Mesa 01'],
   sector_name: 'Cozinha', sector_id: 'qa-sector', participant_name: null, participant_id: null,
   option_ids: [], option_names: [], notes: '', status: 'NEW' as const,

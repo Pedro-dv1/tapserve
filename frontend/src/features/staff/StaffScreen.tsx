@@ -1,5 +1,6 @@
 import { clearManualDrafts } from '../../lib/manualDrafts';
 import { OrderAttentionProvider } from './OrderAttention';
+import DeliveryNotices from './DeliveryNotices';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { ApiError, decodeContext, request } from '../../lib/api';
 import type { StaffContext } from '../../lib/api';
@@ -82,6 +83,7 @@ export default function StaffScreen() {
   const Layout = isManagement(context) ? AdminLayout : AttendantLayout;
   return <OrderAttentionProvider key={`${context.unit_id}:${context.staff.id}`} context={context}><Layout context={context} pages={pages} current={current} busy={busy} leave={() => { void leave(); }}>
     {error && <ErrorState message={error} />}
+    <DeliveryNotices context={context} />
     <Suspense fallback={<LoadingSkeleton variant={loadingVariant} />}>
       {area === 'resumo' || area === 'assinatura' ? <AdminBilling area={area} context={context} /> : area === 'orders' ? <StaffOrders context={context} /> : area === 'calls' ? <StaffCalls context={context} /> : area === 'more' ? <section><h1>Mais</h1><nav className="staff-more-links" aria-label="Outras áreas autorizadas">{pages.filter(page => !['/staff/operation', '/staff/orders', '/staff/calls'].includes(page.href)).map(page => <a href={page.href} key={page.href}><Icon name={page.icon} />{page.label}<Icon name="chevron" /></a>)}</nav>{pages.every(page => ['/staff/operation', '/staff/orders', '/staff/calls'].includes(page.href)) && <p>Nenhuma função secundária disponível para seu acesso.</p>}</section> : area === 'operation' ? <Operation context={context} /> : area === 'production' ? <Production /> : area === 'menu' ? <CatalogManagement context={context} /> : area === 'points' ? <PointManagement context={context} /> : area === 'settings' ? <OrderPolicy /> : area === 'reports' ? <SalesReport /> : area === 'staff' ? <StaffManagement context={context} /> : <section><h1>Área indisponível</h1><p>Esta página não está disponível para seu acesso. Selecione uma Área no menu da unidade.</p></section>}
       {!context.activation_code && context.staff.role === 'OWNER' && context.auth_strength === 'password' && <PhysicalOrders bar />}

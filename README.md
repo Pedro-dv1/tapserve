@@ -205,6 +205,12 @@ Depois de preparar a demonstração e iniciar o sistema:
 
 Esse endereço autoriza o navegador do cliente a acessar a mesa e o cardápio correspondente. Também é possível baixar o QR Code nessa tela. Se o identificador da mesa for regenerado, obtenha o novo link no painel.
 
+## Impressão e avisos no painel
+
+- Use **Imprimir** em **Pedidos** ou **Produção** para abrir a comanda do pedido no formato de bobina de 80 mm, com altura ajustada ao conteúdo. Selecione a impressora térmica na janela de impressão. O driver precisa oferecer o papel correspondente. Quem trabalha por setor imprime os itens dos setores aos quais tem acesso.
+- Na tela **Pedidos**, selecione **Ativar som** uma vez. O navegador guarda a preferência do funcionário na unidade e o painel restaura o som ao reabrir. Se o navegador exigir uma interação, o primeiro clique ou toque libera o áudio. **Silenciar som** também fica salvo. A fila que já estava carregada aparece em silêncio.
+- Em **Funcionários**, a gestão da unidade pode selecionar **Receber avisos de entrega** junto ao funcionário responsável. O aviso é enviado quando o último item pendente fica pronto ou é removido da preparação e há itens prontos para entregar. No celular, mantenha o painel em primeiro plano e toque na página após abri-la para que o navegador possa liberar a vibração. O aviso visual também aparece em navegadores sem vibração.
+
 ## Acessar pelo celular na mesma rede
 
 Descubra o IPv4 do computador conectado ao Wi-Fi ou à rede local com `ipconfig`. Inicie o projeto informando esse endereço, por exemplo:

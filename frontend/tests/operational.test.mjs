@@ -289,7 +289,7 @@ test('sales results use a ranked product table and preserve signed receipts and 
  assert.equal((empty.match(/Sem registros no período/g) ?? []).length, 2);
 });
 const created = '2026-10-08T12:00:00Z';
-const row = { id: 'item', product_id: 'product', sector_id: 'sector', session_id: 'session', point_names: ['Mesa 07'], snapshot: { name: 'X-Burger', sector_name: 'Cozinha', options: [{ id: 'option', name: 'Cheddar extra' }] }, status: 'NEW', quantity: 2, version: 1, notes: 'Sem cebola\nAlergia: amendoim', created_at: created, line_total: '69.80', participant_name: 'Maria', delivered_by_id: null, editable_until: created, can_customer_change: false };
+const row = { id: 'item', order_id: 'order', product_id: 'product', sector_id: 'sector', session_id: 'session', point_names: ['Mesa 07'], snapshot: { name: 'X-Burger', sector_name: 'Cozinha', options: [{ id: 'option', name: 'Cheddar extra' }] }, status: 'NEW', quantity: 2, version: 1, notes: 'Sem cebola\nAlergia: amendoim', created_at: created, line_total: '69.80', participant_name: 'Maria', delivered_by_id: null, editable_until: created, can_customer_change: false };
 test('work item contract preserves snapshots and rejects invalid dates, money, quantities and states', () => {
  const data = decodeWorkItems({ results: [row], next: '/next' });
  assert.equal(data.next, true);

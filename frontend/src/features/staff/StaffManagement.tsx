@@ -5,13 +5,20 @@ import { randomUUID } from '../../lib/uuid';
 import Toast from '../../components/Toast';
 import ConfirmDialog from '../../components/ConfirmDialog';
 import type { FormEvent } from 'react';
-import { ApiError, decodeRoles, decodeStaff, decodeStaffPage, request } from '../../lib/api';
+import { ApiError, decodeRoles, decodeStaff, decodeStaffPage, record, request, text } from '../../lib/api';
 import type { Role, Staff, StaffContext, StaffPage } from '../../lib/api';
 import SectorAssignments from './SectorAssignments';
 import { Editor, PageHeader, Pagination, StatusTag } from './StaffUI';
 import { EmptyState, ErrorState, SecretInput, LoadingSkeleton } from '../../components/Interface';
 const errorText = (error: unknown) => error instanceof Error ? error.message : 'Não foi possível concluir. Tente novamente.';
 const pinFormatError = 'O PIN deve ter de 6 a 12 dígitos.';
+const recipientUrl = '/api/v1/admin/delivery-recipient/';
+const deliveryPermissions = ['VIEW_OPERATION', 'VIEW_ALL_TABLES', 'CLAIM_DELIVERY', 'COMPLETE_DELIVERY'];
+
+function decodeRecipient(value: unknown) {
+  const row = record(value);
+  return { id: row.staff_id === null ? null : text(row.staff_id), name: row.name === null ? null : text(row.name) };
+}
 
 const labels: Record<string, string> = {
   APPROVE_DEVICE_ACCESS: 'Autorizar dispositivos na mesa', CORRECT_RECEIPT: 'Corrigir declarações de recebimento externo',
@@ -45,6 +52,15 @@ export default function StaffManagement({ context }: { context: StaffContext }) 
   const [search, setSearch] = useState('');
   const [active, setActive] = useState('');
   const [sectorStaff, setSectorStaff] = useState<Staff | null>(null);
+  const [recipient, setRecipient] = useState<ReturnType<typeof decodeRecipient> | null>(null);
+  const [recipientError, setRecipientError] = useState('');
+  useEffect(() => {
+    const controller = new AbortController();
+    void request(recipientUrl, 'GET', undefined, controller.signal).then(decodeRecipient)
+      .then(value => { if (!controller.signal.aborted) { setRecipient(value); setRecipientError(''); } })
+      .catch(cause => { if (!controller.signal.aborted) setRecipientError(errorText(cause)); });
+    return () => controller.abort();
+  }, [reload]);
   useEffect(() => { const timer = window.setTimeout(() => { setSearch(query); setPageNumber(1); }, 250); return () => window.clearTimeout(timer); }, [query]);
   useEffect(() => {
     const controller = new AbortController();
@@ -59,6 +75,21 @@ export default function StaffManagement({ context }: { context: StaffContext }) 
   function closeEditor() { setSelected(null); setRoleId(''); setGrants([]); setPinError(''); setEditorOpen(false); }
   function chooseRole(value: string) {
     setRoleId(value); setGrants(roles.find(role => role.id === value)?.permissions.filter(code => context.staff.permissions.includes(code)) ?? []);
+  }
+  async function assignRecipient(id: string | null) {
+    if (saving.current) return;
+    saving.current = true;
+    setBusy(true);
+    setRecipientError('');
+    try {
+      setRecipient(decodeRecipient(await request(recipientUrl, 'PUT', { staff_id: id })));
+      setReload(value => value + 1);
+    } catch (cause) {
+      setRecipientError(errorText(cause));
+    } finally {
+      saving.current = false;
+      setBusy(false);
+    }
   }
   async function save(event: FormEvent<HTMLFormElement>, update: boolean) {
     event.preventDefault(); if (saving.current) return;
@@ -76,9 +107,11 @@ export default function StaffManagement({ context }: { context: StaffContext }) 
     finally { saving.current = false; setBusy(false); }
   }
   return <section><PageHeader title="Funcionários da unidade" description="Acessos individuais, permissões e setores de trabalho." action={<button disabled={busy} onClick={() => { closeEditor(); setSectorStaff(null); setEditorOpen(true); }}>Cadastrar funcionário</button>} />
+    {recipient && <div className="staff-toolbar"><p role="status">Avisos de entrega: {recipient.name ?? 'sem destinatário'}</p>{recipient.id && <button type="button" className="secondary" disabled={busy} onClick={() => { void assignRecipient(null); }}>Remover destinatário</button>}</div>}
+    {recipientError && <ErrorState message={recipientError} retry={() => setReload(value => value + 1)} />}
     {rolesError && <ErrorState message={rolesError} retry={() => setRolesRetry(value => value + 1)} />}{error && !editorOpen && <p className="error" role="alert">{error}</p>}<Toast message={message} clear={setMessage} />
     <div className="staff-toolbar"><label className="staff-search">Buscar funcionário<input type="search" value={query} maxLength={100} placeholder="Nome do funcionário" onChange={event => setQuery(event.target.value)} /></label><label>Situação<select value={active} onChange={event => { setActive(event.target.value); setPageNumber(1); setPage(null); }}><option value="">Todas</option><option value="true">Ativos</option><option value="false">Desativados</option></select></label></div>
-    {page ? <><p className="muted">{page.count} funcionários encontrados · {context.unit_name}</p><div className="staff-data">{page.results.length === 0 ? <EmptyState title="Nenhum funcionário encontrado">Revise a busca e os filtros.</EmptyState> : <ul className="staff-list">{page.results.map(staff => <li key={staff.id}><div><div className="staff-row-title"><strong>{staff.name}</strong><StatusTag>{staff.active ? 'Ativo' : 'Desativado'}</StatusTag></div><p>{labels[staff.role] ?? staff.role } · Código: {staff.login_code}{staff.id === context.staff.id ? ' · Seu acesso' : ''}</p></div><button className="secondary" disabled={busy} onClick={() => { closeEditor(); setSectorStaff(staff); }}>Setores de produção</button>{staff.id !== context.staff.id && !['OWNER', 'ADMIN'].includes(staff.role) && <button className="secondary" disabled={busy} onClick={() => { setSectorStaff(null); setSelected(staff); setGrants(staff.permissions); setEditorOpen(true); setError(''); setMessage(''); }}>Editar</button>}{staff.id !== context.staff.id && !['OWNER', 'ADMIN'].includes(staff.role) && <><button className={staff.active ? 'ui-danger' : 'secondary'} disabled={busy} onClick={() => setAction({ staff, remove: false })}>{staff.active ? 'Desativar funcionário' : 'Reativar funcionário'}</button><button className="ui-danger" disabled={busy} onClick={() => setAction({ staff, remove: true })}>Excluir funcionário</button></>}</li>)}</ul>}</div>
+    {page ? <><p className="muted">{page.count} funcionários encontrados · {context.unit_name}</p><div className="staff-data">{page.results.length === 0 ? <EmptyState title="Nenhum funcionário encontrado">Revise a busca e os filtros.</EmptyState> : <ul className="staff-list">{page.results.map(staff => <li key={staff.id}><div><div className="staff-row-title"><strong>{staff.name}</strong><StatusTag>{staff.active ? 'Ativo' : 'Desativado'}</StatusTag></div><p>{labels[staff.role] ?? staff.role } · Código: {staff.login_code}{staff.id === context.staff.id ? ' · Seu acesso' : ''}</p></div><button className="secondary" disabled={busy} onClick={() => { closeEditor(); setSectorStaff(staff); }}>Setores de produção</button>{recipient && recipient.id !== staff.id && staff.active && deliveryPermissions.every(code => staff.permissions.includes(code)) && <button type="button" className="secondary" disabled={busy} onClick={() => { void assignRecipient(staff.id); }}>Receber avisos de entrega</button>}{staff.id !== context.staff.id && !['OWNER', 'ADMIN'].includes(staff.role) && <button className="secondary" disabled={busy} onClick={() => { setSectorStaff(null); setSelected(staff); setGrants(staff.permissions); setEditorOpen(true); setError(''); setMessage(''); }}>Editar</button>}{staff.id !== context.staff.id && !['OWNER', 'ADMIN'].includes(staff.role) && <><button className={staff.active ? 'ui-danger' : 'secondary'} disabled={busy} onClick={() => setAction({ staff, remove: false })}>{staff.active ? 'Desativar funcionário' : 'Reativar funcionário'}</button><button className="ui-danger" disabled={busy} onClick={() => setAction({ staff, remove: true })}>Excluir funcionário</button></>}</li>)}</ul>}</div>
       <Pagination page={pageNumber} next={page.next !== null} previous={page.previous !== null} busy={busy} label="Funcionários" change={value => { setPageNumber(value); setPage(null); }} /></> : <LoadingSkeleton variant="staff" />}
     {sectorStaff && <Editor title={`Setores de ${sectorStaff.name}`} close={() => setSectorStaff(null)} busy={busy} guardChanges={false}><SectorAssignments key={sectorStaff.id} staff={sectorStaff} busyChanged={setBusy} /><button type="button" className="secondary" disabled={busy} onClick={requestEditorClose}>Voltar</button></Editor>}
     {editorOpen && <Editor title={selected ? `Editar ${selected.name}` : 'Cadastrar funcionário'} close={closeEditor} busy={busy}>{error && <p className="error" role="alert">{error}</p>}<p>O perfil sugere permissões. Revise o acesso individual antes de salvar.</p>
